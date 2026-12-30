@@ -10,7 +10,7 @@ from nodash.sources.elhub import ElhubClient, parse
 from nodash.sources.entsoe import parse_a44
 from nodash.sources.norges_bank import NorgesBankClient
 from nodash.sources.nve import URL as NVE_URL, NveClient
-from nodash.sources.nve_reports import INDEX, NveReportsClient, parse_report, week_end
+from nodash.sources.nve_reports import INDEX, NveReportsClient, parse_report, table_pages, week_end
 from nodash.sources.ssb import parse_jsonstat
 from nodash.sources.statnett import StatnettClient
 from nodash.transform import normalise
@@ -95,6 +95,13 @@ def test_older_report_with_loose_minus_signs():
 def test_report_that_does_not_add_up_is_refused():
     with pytest.raises(ValueError):
         parse_report(REPORT_2026.replace("-13,3 -9,8 -3,4", "-3,3 -9,8 -3,4"))
+
+
+def test_rows_from_other_tables_are_ignored():
+    other = "Tabell 7 Noreg 481 300 181 NO5"
+    assert table_pages([other, REPORT_2026]) == REPORT_2026
+    d = parse_report(REPORT_2026 + "\nNoreg 481 300 181\n").set_index("zone")
+    assert d.loc["NO", "balance"] == -20.3
 
 
 def test_report_weeks_from_addresses():

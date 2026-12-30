@@ -111,7 +111,7 @@ def parse_a44(xml_text: str | bytes, zone: str) -> pd.DataFrame:
 
 
 class EntsoeClient:
-    def __init__(self, session=None, timeout: float = 60):
+    def __init__(self, session=None, timeout: float = 240):
         self.session = session or make_session()
         self.timeout = timeout
 
@@ -120,7 +120,8 @@ class EntsoeClient:
         if not tok:
             raise SourceNotConfigured("ENTSOE_API_TOKEN is not set; skipping ENTSO-E datasets")
         zones = spec.options.get("zones") or list(ZONES)
-        step = timedelta(days=spec.chunk_days)
+        long = end - start > timedelta(days=62)                  # a backfill: one request may cover a year
+        step = timedelta(days=365 if long else spec.chunk_days)
         failed = []
 
         def load(zone):
@@ -140,9 +141,12 @@ class EntsoeClient:
             return out
 
         # a request takes seconds, so ask for a few zones at once (the limit is 400 requests a minute)
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            for frames in pool.map(load, zones):
-                yield from frames
+        with ThreadPoolExecutor(max_workers=7) as pool:
+            frames = [f for fs in pool.map(load, zones) for f in fs if len(f)]
+        if frames:
+            df = pd.concat(frames, ignore_index=True)
+            for _, month in df.groupby(df.startTime.dt.strftime("%Y-%m")):     # so each monthly file is written once
+                yield month
         if failed and len(failed) == len(zones):
             raise RuntimeError(f"ENTSO-E unavailable for every zone this run ({', '.join(failed)}).")
 

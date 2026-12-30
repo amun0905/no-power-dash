@@ -58,12 +58,13 @@ def _pct(v):
 def parse_report(text: str) -> pd.DataFrame:
     """The report's text -> one row per zone. Raises ValueError when the tables can't be trusted."""
     rows = _rows(text)
-    recs = []
-    for z in ZONES:
+    recs, total = [], 0.0
+    for z in ZONES[1:] + ZONES[:1]:                       # Norway last: its row must also match the sum of the zones
         good = [r for r in rows[z] if None not in r[:3] and abs(r[0] - r[1] - r[2]) <= 0.21]
         if not good or len(rows[z]) < 4:
             raise ValueError(f"{z}: found {len(rows[z])} table rows, none of them a balance that adds up")
-        bal = good[-1]
+        bal = min(good, key=lambda r: abs(r[0] - total)) if z == "NO" else good[-1]
+        total += bal[0]
         i = len(rows[z]) - 1 - rows[z][::-1].index(bal)
         if i < 3:
             raise ValueError(f"{z}: balance found before the other tables")
@@ -72,10 +73,16 @@ def parse_report(text: str) -> pd.DataFrame:
                      "precip": prec[0], "precipPct": _pct(prec[1]), "inflow": infl[0], "inflowPct": _pct(infl[1]),
                      "ytdPrecip": ytd[0], "ytdPrecipDev": ytd[1], "ytdInflow": ytd[2],
                      "ytdInflowDev": ytd[3] if len(ytd) > 3 else None})
-    df = pd.DataFrame(recs)
+    df = pd.DataFrame(recs[-1:] + recs[:-1])
     if abs(df.balance[0] - df.balance[1:].sum()) > 0.5:
         raise ValueError(f"zones add up to {df.balance[1:].sum():.1f}, Norway says {df.balance[0]:.1f}")
     return df
+
+
+def table_pages(pages: list[str]) -> str:
+    """Only the page(s) with the hydrology tables: other pages have rows that start with a zone name too."""
+    squeezed = [re.sub(r"\s+", "", p).lower() for p in pages]
+    return "\n".join(p for p, q in zip(pages, squeezed) if "markvann" in q and "no5" in q and "balanse" in q)
 
 
 def week_end(year: int, week: int) -> pd.Timestamp:
@@ -119,7 +126,7 @@ class NveReportsClient:
                 href = pdf.group(1)
                 r = self.session.get(href if href.startswith("http") else SITE + href, timeout=self.timeout, headers={"Accept": "application/pdf"})
                 r.raise_for_status()
-                df = parse_report("\n".join(p.extract_text() for p in PdfReader(io.BytesIO(r.content)).pages))
+                df = parse_report(table_pages([p.extract_text() for p in PdfReader(io.BytesIO(r.content)).pages]))
             except Exception as exc:                       # one odd report must not stop the others
                 log.warning("%s: skipped week ending %s (%s)", spec.name, day.date(), exc)
                 continue
