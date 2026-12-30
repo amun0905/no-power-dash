@@ -55,3 +55,14 @@ def test_same_price_share_counts_quarters_as_quarters():
     old, new = pd.date_range("2025-09-01", periods=1, freq="h", tz="UTC"), pd.date_range("2025-12-01", periods=4, freq="15min", tz="UTC")
     w = pd.DataFrame({"NO1": [1.0, 5, 5, 5, 5], "NO2": [1.0, 5, 5, 9, 9]}, index=old.append(new))
     assert _coupling(w, ["NO1", "NO2"])[0][1] == 75.0
+
+
+def test_endpoint_slips_are_tolerated():
+    import pytest
+    from nodash.storage import clean_endpoint
+    want = "https://abc123.r2.cloudflarestorage.com"
+    for v in (want, "abc123.r2.cloudflarestorage.com", f" {want}/ \n", f'"{want}/gb-power-data"'):
+        assert clean_endpoint(v) == want
+    with pytest.raises(ValueError) as e:
+        clean_endpoint("s3cr3tvaluewithoutdots")
+    assert "s3cr3t" not in str(e.value)

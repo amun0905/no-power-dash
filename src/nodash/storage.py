@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 
@@ -31,11 +32,25 @@ def _utc(ts) -> pd.Timestamp:
     return ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
 
 
+def clean_endpoint(value: str) -> str:
+    """Tolerate the usual slips when the secret is pasted: spaces, quotes, no https://, or the bucket name on the end.
+    Anything else gets an explanation that doesn't reveal the value."""
+    v = value.strip().strip("\"'").strip()
+    if "://" not in v:
+        v = "https://" + v
+    scheme, rest = v.split("://", 1)
+    host = rest.split("/", 1)[0].strip()
+    if scheme not in ("http", "https") or not re.fullmatch(r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(:\d+)?", host):
+        raise ValueError(f"NODASH_S3_ENDPOINT is not a web address ({len(value)} characters, {host.count('.')} dots). It should look like "
+                         "https://<ACCOUNT_ID>.r2.cloudflarestorage.com, the same value as in gb-power-dash.")
+    return f"{scheme}://{host}"
+
+
 def _storage_options(url: str) -> dict:
     if url.startswith("s3://"):
         opts: dict = {"client_kwargs": {}}
         if os.getenv("NODASH_S3_ENDPOINT"):
-            opts["client_kwargs"]["endpoint_url"] = os.environ["NODASH_S3_ENDPOINT"]
+            opts["client_kwargs"]["endpoint_url"] = clean_endpoint(os.environ["NODASH_S3_ENDPOINT"])
             opts["client_kwargs"]["region_name"] = os.getenv("NODASH_S3_REGION", "auto")
         return opts
     return {}
