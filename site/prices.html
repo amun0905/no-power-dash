@@ -53,11 +53,11 @@
       <p class="src">Source: ENTSO-E</p>
     </article>
     <article class="card span-6" id="card-coupling">
-      <div class="card-head"><h2>How often do two zones have the same price?</h2><span class="unit">% of the time</span>
+      <div class="card-head"><h2>How often do two zones have nearly the same price?</h2><span class="unit">% of the time</span>
         <div class="controls"><select id="cp-period" aria-label="Period"></select><span class="tools"><button data-toggle-table>Table</button></span></div></div>
       <div class="scroll chart" style="height:auto" id="t-coupling"></div>
       <div class="table-wrap"></div>
-      <p class="note">When the lines between two zones have room to spare, the auction gives both the same price. 100 means always the same.</p>
+      <p class="note">Share of the time the two prices were within €1/MWh of each other (about 1 øre/kWh). Before 30 October 2024 zones often had exactly the same price; the Nordic auction has since used a more detailed model of the grid, which makes small differences normal.</p>
       <p class="src">Source: ENTSO-E; own calculation</p>
     </article>
     <article class="card span-12" id="card-month">
@@ -72,7 +72,7 @@
         <div class="controls"><select id="h-zone" aria-label="Zone"></select><div class="seg" role="group" aria-label="Range" id="h-range"><button data-v="60" aria-pressed="false">60d</button><button data-v="180" aria-pressed="true">180d</button><button data-v="365" aria-pressed="false">1y</button></div><span class="tools"><button data-toggle-table>Table</button></span></div></div>
       <div class="chart" id="c-heat"></div>
       <div class="table-wrap"></div>
-      <p class="note">Reads like a calendar: time of day runs downwards. Dark bands across are the morning and evening peaks.</p>
+      <p class="note">Time of day runs downwards. Dark columns are dear days; dark bands across are the morning and evening peaks.</p>
       <p class="src">Source: ENTSO-E</p>
     </article>
     <article class="card span-12" id="card-stats">
@@ -132,7 +132,7 @@
     const C = P.coupling, m = C.periods[CP], rows = ZONES, cols = [...ZONES, "SE1", "SE2", "SE3", "FI", "DK1", "DE_LU", "NL"].filter((z) => C.zones.includes(z));
     const cell = (a, b) => m[C.zones.indexOf(a)][C.zones.indexOf(b)];
     document.getElementById("t-coupling").innerHTML = `<table class="heat"><thead><tr><th></th>${cols.map((z) => `<th>${N.SHORT[z] || z}</th>`).join("")}</tr></thead><tbody>${rows.map((a) =>
-      `<tr><th>${a}</th>${cols.map((b) => { if (a === b) return "<td>·</td>"; const v = cell(a, b), c = N.seq((v || 0) / 100); return v == null ? "<td>–</td>" : `<td style="background:${c.bg};color:${c.fg}" title="${a} and ${NAMES[b]}: same price ${num(v, 1)}% of the time">${num(v, 0)}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+      `<tr><th>${a}</th>${cols.map((b) => { if (a === b) return "<td>·</td>"; const v = cell(a, b), c = N.seq((v || 0) / 100); return v == null ? "<td>–</td>" : `<td style="background:${c.bg};color:${c.fg}" title="${a} and ${NAMES[b]}: within €1/MWh ${num(v, 1)}% of the time">${num(v, 0)}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
     N.setTable("card-coupling", ["Zone", ...cols.map((z) => N.SHORT[z] || z)], rows.map((a) => [a, ...cols.map((b) => a === b ? "·" : num(cell(a, b), 1))]));
   }
   function months() {

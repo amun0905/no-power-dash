@@ -12,7 +12,7 @@ Sister projects: [GB power](https://github.com/amun0905/gb-power-dash) and [Euro
 | tab | what it shows |
 |---|---|
 | [Overview](https://amun0905.github.io/no-power-dash/) | today's price per zone on a map with live flows, today and tomorrow by quarter, production and consumption, exchange by country |
-| [Prices](https://amun0905.github.io/no-power-dash/prices.html) | zones over time, each zone against the markets it is wired to, how often zones share a price, monthly and hourly heatmaps, yearly statistics |
+| [Prices](https://amun0905.github.io/no-power-dash/prices.html) | zones over time, each zone against the markets it is wired to, how often zones have nearly the same price, monthly and hourly heatmaps, yearly statistics |
 | [Battery](https://amun0905.github.io/no-power-dash/battery.html) | best day-ahead arbitrage per zone with adjustable battery, schedule for any day, extra value of 15-minute prices |
 | [Hydro](https://amun0905.github.io/no-power-dash/hydro.html) | NVE's hydrological balance, reservoirs against 20 years, precipitation, inflow, price against filling |
 | [Households](https://amun0905.github.io/no-power-dash/households.html) | spot vs strømstøtte vs Norgespris, monthly bills, uptake, consumption profiles, estimated cost to the state, SSB prices |

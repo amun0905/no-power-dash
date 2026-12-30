@@ -36,6 +36,7 @@ NEIGHBOURS = ["SE1", "SE2", "SE3", "SE4", "DK1", "DK2", "FI", "DE_LU", "NL", "GB
 ALL = NO + NEIGHBOURS
 QUARTER_START = "2025-10-01"          # first delivery day of 15-minute day-ahead prices
 HOURLY_START = "2024-01-01"
+SAME_PRICE = 1.0 + 1e-9               # EUR/MWh: closer than this counts as "nearly the same price"
 EXTERNAL = {"EN": "GB", "DE": "DE_LU"}  # Statnett's names -> ours
 
 
@@ -163,7 +164,8 @@ def export_overview(store, reg, now=None):
 # ---------------------------------------------------------------- prices
 
 def _coupling(w: pd.DataFrame, zones: list[str]) -> list[list]:
-    """Share of time (%) that two zones had the same day-ahead price, to within 0.01 EUR/MWh. Rows weigh their own length."""
+    """Share of time (%) that two zones had nearly the same day-ahead price. Rows weigh their own length.
+    Exact matches are rare since the Nordics went flow-based (30 October 2024), hence the tolerance."""
     q0 = pd.Timestamp(QUARTER_START, tz=TZ).tz_convert("UTC")
     weight = np.where(w.index < q0, 1.0, 0.25)
     out = []
@@ -174,7 +176,7 @@ def _coupling(w: pd.DataFrame, zones: list[str]) -> list[list]:
                 row.append(None); continue
             ok = (w[a].notna() & w[b].notna()).to_numpy()
             tot = weight[ok].sum()
-            row.append(num(100 * weight[ok & ((w[a] - w[b]).abs() < 0.0101).to_numpy()].sum() / tot, 1) if tot else None)
+            row.append(num(100 * weight[ok & ((w[a] - w[b]).abs() < SAME_PRICE).to_numpy()].sum() / tot, 1) if tot else None)
         out.append(row)
     return out
 
@@ -415,10 +417,13 @@ def export_supply(store, reg, now=None):
         raise RuntimeError("no Elhub data stored yet")
     out = {}
     for name, d, key in (("production", p, "productionGroup"), ("consumption", c, "consumptionGroup")):
-        d = d.assign(day=day_of(d.startTime))
+        d = d[d[key] != "*"].assign(day=day_of(d.startTime))                  # "*" marks withheld groups (no volume)
         g = d.groupby(["zone", key, "day"]).quantityKwh.agg(["sum", "count"])
         gwh = (g["sum"] / 1e6).where(g["count"] >= 23)
         days = sorted(set(gwh.index.get_level_values("day")))
+        if name == "production":           # a technology that a zone doesn't have yet is absent, not unknown
+            w = gwh.unstack(key)
+            gwh = w.apply(lambda c: c.where(c.notna() | w["hydro"].isna(), 0.0)).stack(future_stack=True).reorder_levels(["zone", key, "day"]).sort_index()
         out[name] = {"days": days, "zones": {z: {k: col(gwh.loc[z].loc[k].reindex(days), 2) for k in gwh.loc[z].index.get_level_values(0).unique()} for z in NO if z in gwh.index.get_level_values(0)}}
     return write(store, "supply", out, "elhub")
 
