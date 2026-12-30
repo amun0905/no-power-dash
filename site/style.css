@@ -177,3 +177,4 @@
   .prose p, .prose li { color: var(--text-primary); } .prose a { color: var(--accent); } .prose .toc { columns: 2; padding-left: 18px; }
   @media (max-width: 560px) { .prose .toc { columns: 1; } }
   article.card { scroll-margin-top: 76px; }
+  td a { color: var(--accent); }
