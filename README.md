@@ -3,7 +3,7 @@
 An open dashboard for the Norwegian power market, built entirely on public data: prices in the five zones and the markets around
 them, what a battery could earn, the hydrological balance, and what households pay with strømstøtte or Norgespris.
 
-**Live site: https://amun0905.github.io/no-power-dash/** (updated about every 30 minutes)
+**Live site: https://amun0905.github.io/no-power-dash/** (set to update every hour; GitHub skips some runs when it is busy)
 
 Sister projects: [GB power](https://github.com/amun0905/gb-power-dash) and [European gas](https://github.com/amun0905/eu-gas-dash).
 
@@ -21,7 +21,7 @@ Sister projects: [GB power](https://github.com/amun0905/gb-power-dash) and [Euro
 
 ## How it works
 
-Same design as gb-power-dash. GitHub Actions runs `nodash update` and `nodash export` every 30 minutes, monthly Parquet files and
+Same design as gb-power-dash. GitHub Actions runs `nodash update` and `nodash export` every hour, monthly Parquet files and
 ready-made JSON go to a Cloudflare R2 bucket, and a static site on GitHub Pages draws the JSON with ECharts. There is no server.
 
 ## Data

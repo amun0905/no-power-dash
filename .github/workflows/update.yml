@@ -1,10 +1,10 @@
 name: update-data
 
-# Runs in GitHub's cloud every 30 min -- no machine of yours needs to be on.
-# Minutes 12/42 avoid the :00/:30 rush, when GitHub delays scheduled jobs most.
+# Runs in GitHub's cloud every hour -- no machine of yours needs to be on.
+# Minute 12 avoids the :00/:30 rush and falls just after the day-ahead prices come out (about 13:00 in Norway). GitHub skips runs when busy.
 on:
   schedule:
-    - cron: "12,42 * * * *"
+    - cron: "12 * * * *"
   workflow_dispatch:
     inputs:
       datasets:
