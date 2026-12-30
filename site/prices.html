@@ -6,11 +6,11 @@
 <title>Norwegian Power Market · Prices</title>
 <meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
 <link rel="icon" href="data:,">
-<script src="config.js?v=20261230b"></script>
+<script src="config.js?v=20261230c"></script>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-<script src="i18n-no.js?v=20261230b"></script>
-<script src="common.js?v=20261230b"></script>
-<link rel="stylesheet" href="style.css?v=20261230b">
+<script src="i18n-no.js?v=20261230c"></script>
+<script src="common.js?v=20261230c"></script>
+<link rel="stylesheet" href="style.css?v=20261230c">
 </head>
 <body>
 <div class="banner" id="banner" role="alert"></div>
@@ -105,7 +105,7 @@
     const k = i0(), T = t().slice(k), o = N.base({ scale: false, x: RANGE === "90" ? "day" : "month" });
     const data = Object.fromEntries(zs.map((z) => [z, N.rolling(val(z), w).slice(k)]));
     o.series = zs.map((z) => N.line(NAMES[z], N.pairs(T, data[z]), color(z), { lineStyle: { width: z === NB && id === "c-nb" ? 2.6 : 1.8, type: z === "NL" && id === "c-nb" ? "dashed" : "solid" } }));
-    o.tooltip.formatter = N.tip((x) => N.fmtDayY.format(x) + (w > 1 ? ` (${w}-day avg)` : ""), (v) => `${num(v, dP())} ${uP()}`);
+    o.tooltip.formatter = N.tip((x) => N.fmtDayY.format(x) + (w > 1 ? N.tr` (${w}-day avg)` : ""), (v) => `${num(v, dP())} ${uP()}`);
     N.chart(id).setOption(o);
     N.setTable(card, ["Day", ...zs.map((z) => NAMES[z])], T.map((x, i) => [N.fmtDayY.format(x), ...zs.map((z) => num(data[z][i], dP()))]).reverse());
   }
