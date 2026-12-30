@@ -6,10 +6,11 @@
 <title>Norwegian Power Market · Overview</title>
 <meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
 <link rel="icon" href="data:,">
-<script src="config.js?v=20261230"></script>
+<script src="config.js?v=20261230b"></script>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-<script src="common.js?v=20261230"></script>
-<link rel="stylesheet" href="style.css?v=20261230">
+<script src="i18n-no.js?v=20261230b"></script>
+<script src="common.js?v=20261230b"></script>
+<link rel="stylesheet" href="style.css?v=20261230b">
 </head>
 <body>
 <div class="banner" id="banner" role="alert"></div>
@@ -85,10 +86,10 @@
   function kpis() {
     const y = shift(D.today, -1), s = latestSystem();
     const z = ZONES.map((k) => { const a = dayAvg(k, D.today), b = dayAvg(k, y), t = dayAvg(k, shift(D.today, 1));
-      return N.kpi(`${NAMES[k]}, today`, num(a, dP()), uP(), `${t != null ? `tomorrow ${num(t, dP())}` : `yesterday ${num(b, dP())}`}`, color(k)); });
+      return N.kpi(N.tr`${NAMES[k]}, today`, num(a, dP()), uP(), `${t != null ? N.tr`tomorrow ${num(t, dP())}` : N.tr`yesterday ${num(b, dP())}`}`, color(k)); });
     const net = s ? s.prod - s.cons : null;
     document.getElementById("kpis").innerHTML = z.join("") + N.kpi(net == null ? "Net exchange" : net >= 0 ? "Net export now" : "Net import now", net == null ? "–" : num(Math.abs(net) / 1000, 1), "GW",
-      s ? `production ${num(s.prod / 1000, 1)}, use ${num(s.cons / 1000, 1)} GW at ${N.fmtHM.format(s.t)}` : "");
+      s ? N.tr`production ${num(s.prod / 1000, 1)}, use ${num(s.cons / 1000, 1)} GW at ${N.fmtHM.format(s.t)}` : "");
   }
 
   // ---------- map ----------
@@ -97,7 +98,7 @@
     const val = Object.fromEntries(Object.keys(POS).map((z) => [z, dayAvg(z, D.today)]));
     const vs = Object.values(val).filter((v) => v != null), lo = Math.min(...vs), hi = Math.max(...vs);
     const f = D.flows.latest ? D.flows.latest.mw : {};
-    let s = `<svg viewBox="-54 0 606 510" role="img" aria-label="Average price today per zone and current flows between zones"><defs><marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="${css("--text-muted")}"/></marker></defs>`;
+    let s = `<svg viewBox="-54 0 606 510" role="img" aria-label="${N.tr("Average price today per zone and current flows between zones")}"><defs><marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="${css("--text-muted")}"/></marker></defs>`;
     const labels = [];
     for (const [k, mw] of Object.entries(f)) {
       let [a, b] = k.split(">"); if (!POS[a] || !POS[b] || mw == null) continue;
@@ -106,7 +107,7 @@
       const cut = (z, dx, dy) => { const w = z.startsWith("NO") ? 39 : 27, h = z.startsWith("NO") ? 25 : 20; return Math.min(w / Math.max(1e-6, Math.abs(dx)), h / Math.max(1e-6, Math.abs(dy))) + 3; };
       const c1 = cut(a, ux, uy), c2 = cut(b, ux, uy) + 3, m = Math.abs(mw);
       const p = [x1 + ux * c1, y1 + uy * c1, x2 - ux * c2, y2 - uy * c2];
-      s += `<line x1="${p[0]}" y1="${p[1]}" x2="${p[2]}" y2="${p[3]}" stroke="${css("--text-muted")}" stroke-width="${m < 25 ? 1 : 1 + m / 500}" stroke-opacity=".75" ${m < 25 ? 'stroke-dasharray="3 3"' : 'marker-end="url(#ah)"'}><title>${N.SHORT[a] || a} to ${N.SHORT[b] || b}: ${num(m, 0)} MW</title></line>`;
+      s += `<line x1="${p[0]}" y1="${p[1]}" x2="${p[2]}" y2="${p[3]}" stroke="${css("--text-muted")}" stroke-width="${m < 25 ? 1 : 1 + m / 500}" stroke-opacity=".75" ${m < 25 ? 'stroke-dasharray="3 3"' : 'marker-end="url(#ah)"'}><title>${N.SHORT[a] || a} → ${N.SHORT[b] || b}: ${num(m, 0)} MW</title></line>`;
       labels.push(`<text x="${(p[0] + p[2]) / 2}" y="${(p[1] + p[3]) / 2 + 3.5}" text-anchor="middle" font-size="10.5" fill="${css("--text-secondary")}" stroke="${css("--surface-1")}" stroke-width="3.5" paint-order="stroke">${num(m, 0)}</text>`);
     }
     for (const [z, [x, y]] of Object.entries(POS)) {
@@ -115,8 +116,8 @@
         `<text x="${x}" y="${y - (no ? 6 : 4)}" text-anchor="middle" font-size="${no ? 12 : 11}" fill="${c.fg}">${N.SHORT[z] || z}</text><text x="${x}" y="${y + (no ? 14 : 12)}" text-anchor="middle" font-size="${no ? 16 : 12.5}" font-weight="650" fill="${c.fg}">${num(val[z], no ? dP() : 0)}</text></g>`;
     }
     document.getElementById("map").innerHTML = s + labels.join("") + "</svg>";
-    document.getElementById("card-map-title").textContent = D.flows.latest ? `Prices today, and flows at ${N.fmtHM.format(D.flows.latest.t)}` : "Prices today";
-    N.setTable("card-map", ["Zone or link", "Value"], [...Object.keys(POS).map((z) => [NAMES[z], `${num(val[z], dP())} ${uP()}`]), ...Object.entries(f).map(([k, v]) => [k.replace(">", " to ").replace("DE_LU", "DE"), `${num(v, 0)} MW`])]);
+    document.getElementById("card-map-title").textContent = D.flows.latest ? N.tr`Prices today, and flows at ${N.fmtHM.format(D.flows.latest.t)}` : N.tr("Prices today");
+    N.setTable("card-map", ["Zone or link", "Value"], [...Object.keys(POS).map((z) => [NAMES[z], `${num(val[z], dP())} ${uP()}`]), ...Object.entries(f).map(([k, v]) => [k.replace(">", " → ").replace("DE_LU", "DE"), `${num(v, 0)} MW`])]);
   }
 
   function today() {

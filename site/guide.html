@@ -6,10 +6,11 @@
 <title>Norwegian Power Market · Guide</title>
 <meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
 <link rel="icon" href="data:,">
-<script src="config.js?v=20261230"></script>
+<script src="config.js?v=20261230b"></script>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-<script src="common.js?v=20261230"></script>
-<link rel="stylesheet" href="style.css?v=20261230">
+<script src="i18n-no.js?v=20261230b"></script>
+<script src="common.js?v=20261230b"></script>
+<link rel="stylesheet" href="style.css?v=20261230b">
 </head>
 <body>
 <div class="banner" id="banner" role="alert"></div>
@@ -76,8 +77,8 @@
 (() => {
   const N = ND, t = (s) => s ? N.fmtDT.format(new Date(s)) : "–", y = (s) => s ? new Date(s).getUTCFullYear() : "–";
   N.boot("guide.html", ["status"], (s) => {
-    document.getElementById("t-status").innerHTML = `<table><thead><tr><th>Data</th><th style="text-align:left">Source</th><th>From</th><th>Newest</th><th>Status</th></tr></thead><tbody>${s.datasets.map((d) =>
-      `<tr><td class="wrap">${N.esc(d.description)}</td><td class="wrap"><a href="${d.url}" target="_blank" rel="noopener">${N.esc(d.source)}</a></td><td>${y(d.from)}</td><td>${t(d.latest)}</td><td><span class="pill ${d.stale ? "stale" : "ok"}">${d.stale ? "late" : "up to date"}</span></td></tr>`).join("")}</tbody></table>`;
+    document.getElementById("t-status").innerHTML = `<table><thead><tr><th>Data</th><th style="text-align:left">${N.tr("Source")}</th><th>${N.tr("From")}</th><th>${N.tr("Newest")}</th><th>Status</th></tr></thead><tbody>${s.datasets.map((d) =>
+      `<tr><td class="wrap">${N.esc(N.tr(d.description))}</td><td class="wrap"><a href="${d.url}" target="_blank" rel="noopener">${N.esc(N.tr(d.source))}</a></td><td>${y(d.from)}</td><td>${t(d.latest)}</td><td><span class="pill ${d.stale ? "stale" : "ok"}">${d.stale ? N.tr("late") : N.tr("up to date")}</span></td></tr>`).join("")}</tbody></table>`;
   }, { units: false });
 })();
 </script>

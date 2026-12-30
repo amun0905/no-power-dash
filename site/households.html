@@ -6,10 +6,11 @@
 <title>Norwegian Power Market · Households</title>
 <meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
 <link rel="icon" href="data:,">
-<script src="config.js?v=20261230"></script>
+<script src="config.js?v=20261230b"></script>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-<script src="common.js?v=20261230"></script>
-<link rel="stylesheet" href="style.css?v=20261230">
+<script src="i18n-no.js?v=20261230b"></script>
+<script src="common.js?v=20261230b"></script>
+<link rel="stylesheet" href="style.css?v=20261230b">
 </head>
 <body>
 <div class="banner" id="banner" role="alert"></div>
@@ -123,27 +124,27 @@
 (() => {
   const N = ND, { ZONES, NAMES, css, color, num, signed, mean, dms, dayY, monthY } = N;
   let D = null, Z = "NO1", VAT = true, RANGE = "365", SIZE = "household|16000", GRP = "household", MONTH = null, ready = false;
-  const f = (z) => VAT && z !== "NO4" ? 1.25 : 1, vatText = () => !VAT ? "excl. VAT" : Z === "NO4" ? "no VAT in the north" : "incl. VAT";
+  const f = (z) => VAT && z !== "NO4" ? 1.25 : 1, vatText = () => !VAT ? N.tr("excl. VAT") : Z === "NO4" ? N.tr("no VAT in the north") : N.tr("incl. VAT");
   const last = (a) => a[a.length - 1], lastOf = (a) => { for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; };
   const TRIO = () => [["Spot", css("--ref")], ["Spot with strømstøtte", css("--s1")], ["Norgespris", css("--s2")]];
-  const cabin = () => SIZE.startsWith("cabin"), sizeName = () => ({ "household|8000": "8,000 kWh a year", "household|16000": "16,000 kWh a year", "household|25000": "25,000 kWh a year", "cabin|5000": "cabin, 5,000 kWh a year" }[SIZE]);
+  const cabin = () => SIZE.startsWith("cabin"), sizeName = () => N.tr({ "household|8000": "8,000 kWh a year", "household|16000": "16,000 kWh a year", "household|25000": "25,000 kWh a year", "cabin|5000": "cabin, 5,000 kWh a year" }[SIZE] || "");
 
   function kpis() {
     const d = D.daily, k = f(Z), n30 = (a) => mean(a.slice(-30)), u = D.uptake.household, c = (D.cost["household|16000"] || {})[Z], nat = u ? lastOf(u.NO) : null;
     const y = c ? last(c.month).slice(0, 4) : "", saved = c ? c.month.reduce((s, m, i) => m.startsWith(y) ? s + (c.support[i] - c.norgespris[i]) * k : s, 0) : null;
     document.getElementById("kpis").innerHTML = [
-      N.kpi(`Spot in ${Z}, last 30 days`, num(n30(d.spot[Z]) * k), "øre/kWh", vatText()), N.kpi("With strømstøtte", num(n30(d.support[Z]) * k), "øre/kWh", "same 30 days, every hour equal"),
-      N.kpi("Norgespris", num(last(d.norgespris) * k, 2).replace(/0$/, ""), "øre/kWh", `strømstøtte starts above ${num(last(d.threshold) * k, 2).replace(/\.?0+$/, "")}`),
-      N.kpi("Homes on Norgespris", num(nat, 0), "%", `whole country; ${num(lastOf((u.share || {})[Z] || []), 0)}% in ${Z}`),
-      N.kpi(`Saved with Norgespris in ${y}`, num(saved, 0), "kr", `16,000 kWh home in ${Z}, against strømstøtte`),
-      N.kpi("Households paid in all", num(lastOf(D.ssb.KraftOgNettIUStrSt || [])), "øre/kWh", `${last(D.ssb.quarter || [""])}, after support, incl. grid and taxes`)].join("");
+      N.kpi(N.tr`Spot in ${Z}, last 30 days`, num(n30(d.spot[Z]) * k), "øre/kWh", vatText()), N.kpi("With strømstøtte", num(n30(d.support[Z]) * k), "øre/kWh", "same 30 days, every hour equal"),
+      N.kpi("Norgespris", num(last(d.norgespris) * k, 2).replace(/0$/, ""), "øre/kWh", N.tr`strømstøtte starts above ${num(last(d.threshold) * k, 2).replace(/[.,]?0+$/, "")}`),
+      N.kpi("Homes on Norgespris", num(nat, 0), "%", N.tr`whole country; ${num(lastOf((u.share || {})[Z] || []), 0)}% in ${Z}`),
+      N.kpi(N.tr`Saved with Norgespris in ${y}`, num(saved, 0), "kr", N.tr`16,000 kWh home in ${Z}, against strømstøtte`),
+      N.kpi("Households paid in all", num(lastOf(D.ssb.KraftOgNettIUStrSt || [])), "øre/kWh", N.tr`${last(D.ssb.quarter || [""])}, after support, incl. grid and taxes`)].join("");
   }
   function price() {
     const d = D.daily, k = f(Z), i0 = RANGE === "all" ? 0 : Math.max(0, d.days.length - +RANGE), w = RANGE === "90" ? 1 : 7, cut = (a) => N.rolling(a, w).slice(i0).map((v) => v == null ? null : v * k), T = d.days.slice(i0).map(dms);
     const s = [cut(d.spot[Z]), cut(d.support[Z]), d.norgespris.slice(i0).map((v) => v == null ? null : v * k)], o = N.base({ x: RANGE === "90" ? "day" : "month" });
     o.series = TRIO().map(([n, c], i) => N.line(n, N.pairs(T, s[i]), c, { lineStyle: { width: i ? 2.4 : 1.6 } }));
-    o.tooltip.formatter = N.tip((x) => N.fmtDayY.format(x) + (w > 1 ? " (7-day avg)" : ""), (v) => `${num(v)} øre/kWh`, { keep: true });
-    N.chart("c-price").setOption(o); document.getElementById("card-price-title").textContent = `Spot, strømstøtte or Norgespris in ${Z}?`;
+    o.tooltip.formatter = N.tip((x) => N.fmtDayY.format(x) + (w > 1 ? N.tr(" (7-day avg)") : ""), (v) => `${num(v)} øre/kWh`, { keep: true });
+    N.chart("c-price").setOption(o); document.getElementById("card-price-title").textContent = N.tr`Spot, strømstøtte or Norgespris in ${Z}?`;
     N.setTable("card-price", ["Day", "Spot", "With strømstøtte", "Norgespris"], T.map((x, i) => [N.fmtDayY.format(x), ...s.map((a) => num(a[i]))]).reverse());
   }
   function bills() {
@@ -151,10 +152,10 @@
     const s = [c.spot, c.support, c.norgespris], idx = cabin() ? [0, 2] : [0, 1, 2], T = TRIO();
     o.series = idx.map((i) => N.bar(T[i][0], s[i].map((v) => v * k), T[i][1], undefined, { barGap: "8%", barCategoryGap: "28%" }));
     o.tooltip.formatter = N.tip((m) => monthY(m), (v) => `${num(v, 0)} kr`, { keep: true, extra: (i) => N.row("", "Use", num(c.kwh[i], 0) + " kWh") });
-    N.chart("c-bill").setOption(o); document.getElementById("card-bill-title").textContent = `The monthly power bill in ${Z}, ${sizeName()}`;
+    N.chart("c-bill").setOption(o); document.getElementById("card-bill-title").textContent = N.tr`The monthly power bill in ${Z}, ${sizeName()}`;
     N.setTable("card-bill", ["Month", "Use, kWh", ...idx.map((i) => T[i][0])], c.month.map((m, i) => [monthY(m), num(c.kwh[i], 0), ...idx.map((j) => num(s[j][i] * k, 0))]).reverse());
     const rows = ZONES.filter((z) => all[z]).map((z) => ({ name: NAMES[z], v: all[z].month.reduce((a, _, i) => a + ((cabin() ? all[z].spot[i] : all[z].support[i]) - all[z].norgespris[i]) * f(z), 0), color: color(z) }));
-    N.hbar("c-saved", rows, (v) => num(v, 0) + " kr", { left: 104 }); document.getElementById("card-saved-title").textContent = `What Norgespris has saved since ${monthY(c.month[0])}`;
+    N.hbar("c-saved", rows, (v) => num(v, 0) + " kr", { left: 104 }); document.getElementById("card-saved-title").textContent = N.tr`What Norgespris has saved since ${monthY(c.month[0])}`;
     N.setTable("card-saved", ["Zone", "kr"], rows.map((r) => [r.name, num(r.v, 0)]));
   }
   function uptake() {
@@ -162,7 +163,7 @@
     const o = N.base(); o.yAxis.max = 100; o.xAxis = N.cat(ZONES, (z) => z); const lv = (u, z) => u && u.share[z] ? lastOf(u.share[z]) : null;
     o.series = [["Homes", h, "--s1"], ["Cabins", cb, "--s3"]].filter((x) => x[1]).map(([n, u, c]) => N.bar(n, ZONES.map((z) => lv(u, z)), css(c), undefined, { barGap: "8%", barCategoryGap: "34%", label: { show: true, position: "top", fontSize: 11, color: css("--text-secondary"), formatter: (p) => num(p.value, 0) } }));
     o.tooltip.formatter = N.tip((z) => NAMES[z], (v) => num(v) + "%", { keep: true });
-    N.chart("c-share").setOption(o); document.getElementById("card-share-title").textContent = "Who has chosen Norgespris?";
+    N.chart("c-share").setOption(o); document.getElementById("card-share-title").textContent = N.tr("Who has chosen Norgespris?");
     N.setTable("card-share", ["Zone", "Homes %", "Homes on Norgespris", "Cabins %"], ZONES.map((z) => [NAMES[z], num(lv(h, z)), num(h.meters[z], 0), num(lv(cb, z))]));
     const u = D.uptake[GRP]; if (u) { const T = u.days.map(dms), q = N.base({ x: "month" }); q.yAxis.max = 100;
       q.series = [...ZONES.filter((z) => u.share[z]).map((z) => N.line(NAMES[z], N.pairs(T, u.share[z]), color(z))), N.line("Norway", N.pairs(T, u.NO), css("--text-primary"), { lineStyle: { type: "dashed" } })];
@@ -186,9 +187,9 @@
   function state() {
     const s = D.state; if (!s.month) return; const add = (o) => s.month.map((_, i) => N.sum(Object.values(o).map((a) => a[i]))), a = add(s.norgespris), b = add(s.support), o = N.base(); o.xAxis = N.cat(s.month, (m) => monthY(m));
     o.series = [N.bar("Norgespris", a, css("--s2"), "x", { barMaxWidth: 46 }), N.bar("Strømstøtte", b, css("--s1"), "x", { barMaxWidth: 46 })];
-    o.tooltip.formatter = N.tip((m) => monthY(m), (v) => `${num(v, 0)} million kr`, { keep: true, extra: (i) => N.row("", "Together", num((a[i] || 0) + (b[i] || 0), 0) + " million kr") });
+    o.tooltip.formatter = N.tip((m) => monthY(m), (v) => N.tr`${num(v, 0)} million kr`, { keep: true, extra: (i) => N.row("", "Together", N.tr`${num((a[i] || 0) + (b[i] || 0), 0)} million kr`) });
     N.chart("c-state").setOption(o); const y = last(s.month).slice(0, 4), t = (x) => s.month.reduce((r, m, i) => m.startsWith(y) ? r + (x[i] || 0) : r, 0) / 1000;
-    document.getElementById("state-note").textContent = `So far in ${y}: about ${num(t(a))} billion kr for Norgespris and ${num(t(b))} billion kr for strømstøtte to homes. Our own estimate from metered use, through ${dayY(s.through)}.`;
+    document.getElementById("state-note").textContent = N.tr`So far in ${y}: about ${num(t(a))} billion kr for Norgespris and ${num(t(b))} billion kr for strømstøtte to homes. Our own estimate from metered use, through ${dayY(s.through)}.`;
     N.setTable("card-state", ["Month", "Norgespris", "Strømstøtte", ...ZONES.map((z) => "Norgespris " + z)], s.month.map((m, i) => [monthY(m), num(a[i], 0), num(b[i], 0), ...ZONES.map((z) => num((s.norgespris[z] || [])[i], 0))]).reverse());
   }
   function ssb() {
@@ -199,7 +200,7 @@
       N.setTable("card-ssb", ["Quarter", "Power", "Grid", "Taxes", "Support", "Left to pay"], s.quarter.map((x, i) => [x, num(s.KraftprisUA[i]), num(s.NettleieUA[i]), num(s.KraftOgNettIA[i] - s.KraftOgNettUA[i]), num(s.StoetteMyndighet[i]), num(s.KraftOgNettIUStrSt[i])]).reverse()); }
     const c = D.contracts; if (c.quarter) { const k = Math.max(0, c.quarter.length - 28), o = N.base(); o.xAxis = N.cat(c.quarter.slice(k), (x) => x); L = [["1.2", "Tied to spot", "--s1"], ["1.1", "Fixed price", "--s2"], ["1.3", "Variable price", "--s3"]];
       o.series = L.map(([i, n, col]) => N.line(n, c.price[i].slice(k), css(col))); o.tooltip.formatter = N.tip((x) => x, (v) => num(v) + " øre/kWh"); N.chart("c-con").setOption(o);
-      document.getElementById("con-note").textContent = `Contracts tied to the spot price covered ${num(lastOf(c.share["1.2"]), 0)}% of household use in ${last(c.quarter)}.`;
+      document.getElementById("con-note").textContent = N.tr`Contracts tied to the spot price covered ${num(lastOf(c.share["1.2"]), 0)}% of household use in ${last(c.quarter)}.`;
       N.setTable("card-con", ["Quarter", ...L.map((x) => x[1])], c.quarter.map((x, i) => [x, ...L.map(([j]) => num(c.price[j][i]))]).reverse()); }
   }
   let L;
@@ -210,7 +211,7 @@
     N.select("size", [["household|8000", "Home, 8,000 kWh"], ["household|16000", "Home, 16,000 kWh"], ["household|25000", "Home, 25,000 kWh"], ["cabin|5000", "Cabin, 5,000 kWh"]], SIZE, (v) => { SIZE = v; bills(); });
     N.select("month", ms.map((m) => [m, monthY(m)]), MONTH, (v) => { MONTH = v; behaviour(); }); N.seg("grp", (v) => { GRP = v; uptake(); });
   }
-  N.boot("households.html", ["retail"], (d) => { D = d; if (!ready) setup(); zoneDraw(); uptake(); state(); ssb(); }, { units: false });
+  N.boot("households.html", ["retail"], (d) => { D = d; [d.ssb, d.contracts].forEach((x) => { if (x && x.quarter) x.quarter = x.quarter.map(N.quarter); }); if (!ready) setup(); zoneDraw(); uptake(); state(); ssb(); }, { units: false });
 })();
 </script>
 </body>

@@ -77,3 +77,9 @@ python -m http.server 8000         # http://localhost:8000/site/?data=/demo-data
 ## Data credits
 
 ENTSO-E Transparency Platform · Statnett · Elhub · NVE (NLOD) · Statistics Norway (CC BY 4.0) · Norges Bank · NESO Open Data Licence
+
+## Norwegian and English
+
+The pages are written in English. `site/i18n-no.js` holds the Norwegian text, looked up by the English, and the NO/EN switch in the header picks the language
+(kept in the browser and in the address: `?lang=no`). To change a Norwegian wording, edit the right-hand side in that file. After changing English text, run
+`python scripts/check_norwegian.py`, which lists anything without a translation.

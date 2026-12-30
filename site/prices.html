@@ -6,10 +6,11 @@
 <title>Norwegian Power Market · Prices</title>
 <meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
 <link rel="icon" href="data:,">
-<script src="config.js?v=20261230"></script>
+<script src="config.js?v=20261230b"></script>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-<script src="common.js?v=20261230"></script>
-<link rel="stylesheet" href="style.css?v=20261230">
+<script src="i18n-no.js?v=20261230b"></script>
+<script src="common.js?v=20261230b"></script>
+<link rel="stylesheet" href="style.css?v=20261230b">
 </head>
 <body>
 <div class="banner" id="banner" role="alert"></div>
@@ -98,7 +99,7 @@
 
   function kpis() {
     document.getElementById("kpis").innerHTML = ZONES.map((z) => { const v = val(z), a = mean(v.slice(-30)), b = mean(v.slice(-395, -365));
-      return N.kpi(`${NAMES[z]}, last 30 days`, num(a, dP()), uP(), b == null ? "" : `a year ago ${num(b, dP())}`, color(z)); }).join("");
+      return N.kpi(N.tr`${NAMES[z]}, last 30 days`, num(a, dP()), uP(), b == null ? "" : N.tr`a year ago ${num(b, dP())}`, color(z)); }).join("");
   }
   function lines(id, card, zs, w) {
     const k = i0(), T = t().slice(k), o = N.base({ scale: false, x: RANGE === "90" ? "day" : "month" });
@@ -111,9 +112,9 @@
   function neighbours() {
     const inside = { NO5: ["NO1", "NO2", "NO3"] }[NB] || [], zs = [NB, ...N.LINKED[NB], ...inside].filter((z) => P.zones[z]);
     lines("c-nb", "card-nb", zs, SMOOTH);
-    document.getElementById("card-nb-title").textContent = `${NAMES[NB]} and the markets it is wired to`;
-    document.getElementById("nb-note").textContent = NB === "NO5" ? "NO5 has no lines abroad, so its Norwegian neighbours are shown instead."
-      : `Foreign markets with a direct line to ${NB}.` + (NB === "NO2" ? " The British price is converted from pounds." : "");
+    document.getElementById("card-nb-title").textContent = N.tr`${NAMES[NB]} and the markets it is wired to`;
+    document.getElementById("nb-note").textContent = NB === "NO5" ? N.tr("NO5 has no lines abroad, so its Norwegian neighbours are shown instead.")
+      : N.tr`Foreign markets with a direct line to ${NB}.` + (NB === "NO2" ? N.tr(" The British price is converted from pounds.") : "");
   }
   function averages() {
     const k = i0(), rows = Object.keys(P.zones).map((z) => ({ name: NAMES[z], v: mean(val(z).slice(k)), color: z.startsWith("NO") ? color(z) : css("--ref") })).sort((a, b) => b.v - a.v);
@@ -132,7 +133,7 @@
     const C = P.coupling, m = C.periods[CP], rows = ZONES, cols = [...ZONES, "SE1", "SE2", "SE3", "FI", "DK1", "DE_LU", "NL"].filter((z) => C.zones.includes(z));
     const cell = (a, b) => m[C.zones.indexOf(a)][C.zones.indexOf(b)];
     document.getElementById("t-coupling").innerHTML = `<table class="heat"><thead><tr><th></th>${cols.map((z) => `<th>${N.SHORT[z] || z}</th>`).join("")}</tr></thead><tbody>${rows.map((a) =>
-      `<tr><th>${a}</th>${cols.map((b) => { if (a === b) return "<td>·</td>"; const v = cell(a, b), c = N.seq((v || 0) / 100); return v == null ? "<td>–</td>" : `<td style="background:${c.bg};color:${c.fg}" title="${a} and ${NAMES[b]}: within €1/MWh ${num(v, 1)}% of the time">${num(v, 0)}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+      `<tr><th>${a}</th>${cols.map((b) => { if (a === b) return "<td>·</td>"; const v = cell(a, b), c = N.seq((v || 0) / 100); return v == null ? "<td>–</td>" : `<td style="background:${c.bg};color:${c.fg}" title="${N.tr`${a} and ${NAMES[b]}: within €1/MWh ${num(v, 1)}% of the time`}">${num(v, 0)}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
     N.setTable("card-coupling", ["Zone", ...cols.map((z) => N.SHORT[z] || z)], rows.map((a) => [a, ...cols.map((b) => a === b ? "·" : num(cell(a, b), 1))]));
   }
   function months() {
@@ -159,11 +160,11 @@
     o.series = [{ type: "heatmap", data, progressive: 0, itemStyle: { borderWidth: 0 }, emphasis: { itemStyle: { borderColor: css("--text-primary"), borderWidth: 1 } } }];
     o.tooltip = { ...N.tipBox(), trigger: "item", formatter: (p) => `${N.dayY(days[p.value[0]])}, ${String(p.value[1]).padStart(2, "0")}:00<br><b>${num(p.value[2], dP())} ${uP()}</b>` };
     N.chart("c-heat").setOption(o);
-    document.getElementById("card-heat-title").textContent = `Hour by hour in ${NAMES[z]}`;
+    document.getElementById("card-heat-title").textContent = N.tr`Hour by hour in ${NAMES[z]}`;
     N.setTable("card-heat", ["Day", ...Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"))], days.map((d, i) => [N.dayY(d), ...h.prices[k + i].slice(0, 24).map((v) => num(pv(v, h.fx[k + i]), 0))]).reverse());
   }
   function stats() {
-    const head = ["Year", "Average", "Average, øre/kWh", "Median", "Lowest hour", "Highest hour", "Daily spread", "Hours below zero", "Hours above €200"];
+    const head = ["Year", "Average", "Average, øre/kWh", "Median", "Lowest hour", "Highest hour", "Daily spread", "Hours below zero", "Hours above €200"].map((x) => N.tr(x));
     const rows = (P.stats[SZ] || []).slice().reverse().map((r) => [String(r.year), num(r.avg), num(r.avgNok), num(r.median), num(r.min), num(r.max), num(r.spread), num(r.negative, 0), num(r.above200, 0)]);
     document.getElementById("t-stats").innerHTML = `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     N.setTable("card-stats", head, rows);
