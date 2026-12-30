@@ -179,4 +179,5 @@
   article.card { scroll-margin-top: 76px; }
   td a { color: var(--accent); }
   /* phones: language switch beside the title, so it does not take a line of its own */
-  @media (max-width: 700px) { header h1 { order: -2; } header #lang-toggle { order: -1; margin-left: auto; } }
+  @media (max-width: 700px) { header h1 { order: -2; } header #lang-toggle { order: -1; } }
+  header #lang-toggle { margin-left: auto; }

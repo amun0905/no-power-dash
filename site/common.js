@@ -28,6 +28,7 @@
     const sel = "h2,h3,.fld > span,.unit,.note,.src,summary,details.method p,button,option,label,.prose p,.prose li";
     [...document.querySelectorAll(sel)].filter((e) => !e.querySelector(sel) || e.matches("p,li")).forEach((e) => { const k = e.innerHTML.replace(/\s+/g, " ").trim(), t = lookup(k); if (t !== k) e.innerHTML = t; });
     document.querySelectorAll("[aria-label]").forEach((e) => e.setAttribute("aria-label", tr(e.getAttribute("aria-label"))));
+    const m = document.getElementById("meta"); if (m) m.textContent = tr(m.textContent);
     document.title = document.title.split(" · ").map((x) => tr(x)).join(" · ");
   }
   const quarter = (q) => NB ? q.replace(/^(\d{4}) Q(\d)$/, "$2. kv. $1") : q;

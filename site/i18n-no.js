@@ -13,7 +13,8 @@ window.NODASH_NO = {
   "Battery": "Batteri",
   "Hydro": "Vannkraft",
   "Households": "Husholdninger",
-  "Supply & demand": "Produksjon og forbruk",
+  "Supply & demand": "Kraftbalanse",
+  "Loading…": "Henter tall …",
   "Guide": "Guide",
   "Chart": "Figur",
   "Table": "Tabell",
@@ -420,8 +421,8 @@ window.NODASH_NO = {
     "Den som har Norgespris, betaler det samme i alle timer, og har derfor ingen annen grunn enn nettleien til å flytte forbruket bort fra dyre timer. Siden Husholdninger sammenligner hvordan de to gruppene bruker strøm. De har valgt ordning selv, så forskjeller mellom dem er ikke bevis for hva ordningen gjør.",
   "Sources and data freshness":
     "Kilder og hvor ferske tallene er",
-  "Updated about every half hour. All sources are public. The code is on <a href=\"https://github.com/amun0905/no-power-dash\">GitHub</a>.":
-    "Oppdateres omtrent hver halvtime. Alle kildene er åpne. Koden ligger på <a href=\"https://github.com/amun0905/no-power-dash\">GitHub</a>.",
+  "Updated several times a day. The job is set to run every half hour, but GitHub starts it less often when it is busy. All sources are public. The code is on <a href=\"https://github.com/amun0905/no-power-dash\">GitHub</a>.":
+    "Oppdateres flere ganger om dagen. Jobben er satt til hver halvtime, men GitHub starter den sjeldnere når det er travelt. Alle kildene er åpne. Koden ligger på <a href=\"https://github.com/amun0905/no-power-dash\">GitHub</a>.",
   "Good to know":
     "Verdt å vite",
   "The British price is the N2EX hourly auction in pounds, converted with the day's rates. It starts in September 2021.":
