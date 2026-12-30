@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Norwegian Power Market · Prices</title>
+<meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
+<link rel="icon" href="data:,">
+<script src="config.js?v=20261230"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="common.js?v=20261230"></script>
+<link rel="stylesheet" href="style.css?v=20261230">
+</head>
+<body>
+<div class="banner" id="banner" role="alert"></div>
+<header>
+  <span class="meta" id="meta">Loading…</span>
+  <span class="spacer"></span>
+</header>
+
+<main>
+  <section class="kpis five" id="kpis" aria-label="Average price per zone"></section>
+  <section class="grid">
+    <article class="card span-12" id="card-zones">
+      <div class="card-head"><h2>Prices in Norway's five zones</h2><span class="unit"><span data-u="P">øre/kWh</span> · day-ahead, daily average, excl. VAT</span>
+        <div class="controls"><div class="seg" role="group" aria-label="Smoothing" id="smooth"><button data-v="1" aria-pressed="false">Daily</button><button data-v="7" aria-pressed="true">7-day avg</button><button data-v="30" aria-pressed="false">30-day avg</button></div><div class="seg" role="group" aria-label="Range" id="range"><button data-v="90" aria-pressed="false">90d</button><button data-v="365" aria-pressed="true">1y</button><button data-v="1095" aria-pressed="false">3y</button><button data-v="all" aria-pressed="false">All</button></div><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart tall" id="c-zones"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Click a zone in the legend to hide or show it.</p>
+      <p class="src">Source: ENTSO-E, Norges Bank</p>
+    </article>
+    <article class="card span-8" id="card-nb">
+      <div class="card-head"><h2 id="card-nb-title">One zone and the markets it is wired to</h2><span class="unit"><span data-u="P">øre/kWh</span> · daily average</span>
+        <div class="controls"><select id="nb-zone" aria-label="Zone"></select><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-nb"></div>
+      <div class="table-wrap"></div>
+      <p class="note"><span id="nb-note"></span></p>
+      <p class="src">Source: ENTSO-E, NESO (Great Britain), Norges Bank</p>
+    </article>
+    <article class="card span-4" id="card-all">
+      <div class="card-head"><h2>Average by market</h2><span class="unit"><span data-u="P">øre/kWh</span> · same period</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-all"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Same range as the chart above. Norwegian zones in their own colours, other markets in grey.</p>
+    </article>
+    <article class="card span-6" id="card-spread">
+      <div class="card-head"><h2>Price gap between south and north</h2><span class="unit"><span data-u="P">øre/kWh</span> · NO2 minus NO4</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-spread"></div>
+      <div class="table-wrap"></div>
+      <p class="note">How much dearer power is in the south-west than in the north. The gap opens when the lines between them are full.</p>
+      <p class="src">Source: ENTSO-E</p>
+    </article>
+    <article class="card span-6" id="card-coupling">
+      <div class="card-head"><h2>How often do two zones have the same price?</h2><span class="unit">% of the time</span>
+        <div class="controls"><select id="cp-period" aria-label="Period"></select><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="scroll chart" style="height:auto" id="t-coupling"></div>
+      <div class="table-wrap"></div>
+      <p class="note">When the lines between two zones have room to spare, the auction gives both the same price. 100 means always the same.</p>
+      <p class="src">Source: ENTSO-E; own calculation</p>
+    </article>
+    <article class="card span-12" id="card-month">
+      <div class="card-head"><h2>Monthly averages</h2><span class="unit"><span data-u="P">øre/kWh</span></span>
+        <div class="controls"><div class="seg" role="group" aria-label="Markets" id="m-set"><button data-v="no" aria-pressed="true">Norway</button><button data-v="all" aria-pressed="false">All markets</button></div><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="scroll chart" style="height:auto" id="t-month"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Darker is dearer.</p>
+    </article>
+    <article class="card span-12" id="card-heat">
+      <div class="card-head"><h2 id="card-heat-title">Hour by hour</h2><span class="unit"><span data-u="P">øre/kWh</span> · one column per day</span>
+        <div class="controls"><select id="h-zone" aria-label="Zone"></select><div class="seg" role="group" aria-label="Range" id="h-range"><button data-v="60" aria-pressed="false">60d</button><button data-v="180" aria-pressed="true">180d</button><button data-v="365" aria-pressed="false">1y</button></div><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-heat"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Reads like a calendar: time of day runs downwards. Dark bands across are the morning and evening peaks.</p>
+      <p class="src">Source: ENTSO-E</p>
+    </article>
+    <article class="card span-12" id="card-stats">
+      <div class="card-head"><h2>Year by year</h2><span class="unit">prices in €/MWh, the auction's currency</span>
+        <div class="controls"><select id="s-zone" aria-label="Zone"></select><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="scroll chart" style="height:auto" id="t-stats"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Daily spread: dearest hour minus cheapest hour, averaged over the days. This year runs to today.</p>
+    </article>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<script>
+(() => {
+  const N = ND, { ZONES, NAMES, css, color, num, signed, pv, uP, dP, mean, dms } = N;
+  let P = null, RANGE = "365", SMOOTH = 7, NB = "NO2", CP = null, MSET = "no", HZ = "NO2", HR = 180, SZ = "NO2", ready = false;
+  const H = {};
+  const val = (z) => P.zones[z] ? P.zones[z].avg.map((v, i) => pv(v, P.fx[i])) : P.days.map(() => null);
+  const i0 = () => RANGE === "all" ? 0 : Math.max(0, P.days.length - +RANGE);
+  const t = () => P.days.map(dms);
+  const label = () => ({ 90: "last 90 days", 365: "last 12 months", 1095: "last 3 years", all: "since " + P.days[0].slice(0, 4) }[RANGE]);
+
+  function kpis() {
+    document.getElementById("kpis").innerHTML = ZONES.map((z) => { const v = val(z), a = mean(v.slice(-30)), b = mean(v.slice(-395, -365));
+      return N.kpi(`${NAMES[z]}, last 30 days`, num(a, dP()), uP(), b == null ? "" : `a year ago ${num(b, dP())}`, color(z)); }).join("");
+  }
+  function lines(id, card, zs, w) {
+    const k = i0(), T = t().slice(k), o = N.base({ scale: false, x: RANGE === "90" ? "day" : "month" });
+    const data = Object.fromEntries(zs.map((z) => [z, N.rolling(val(z), w).slice(k)]));
+    o.series = zs.map((z) => N.line(NAMES[z], N.pairs(T, data[z]), color(z), { lineStyle: { width: z === NB && id === "c-nb" ? 2.6 : 1.8, type: z === "NL" && id === "c-nb" ? "dashed" : "solid" } }));
+    o.tooltip.formatter = N.tip((x) => N.fmtDayY.format(x) + (w > 1 ? ` (${w}-day avg)` : ""), (v) => `${num(v, dP())} ${uP()}`);
+    N.chart(id).setOption(o);
+    N.setTable(card, ["Day", ...zs.map((z) => NAMES[z])], T.map((x, i) => [N.fmtDayY.format(x), ...zs.map((z) => num(data[z][i], dP()))]).reverse());
+  }
+  function neighbours() {
+    const inside = { NO5: ["NO1", "NO2", "NO3"] }[NB] || [], zs = [NB, ...N.LINKED[NB], ...inside].filter((z) => P.zones[z]);
+    lines("c-nb", "card-nb", zs, SMOOTH);
+    document.getElementById("card-nb-title").textContent = `${NAMES[NB]} and the markets it is wired to`;
+    document.getElementById("nb-note").textContent = NB === "NO5" ? "NO5 has no lines abroad, so its Norwegian neighbours are shown instead."
+      : `Foreign markets with a direct line to ${NB}.` + (NB === "NO2" ? " The British price is converted from pounds." : "");
+  }
+  function averages() {
+    const k = i0(), rows = Object.keys(P.zones).map((z) => ({ name: NAMES[z], v: mean(val(z).slice(k)), color: z.startsWith("NO") ? color(z) : css("--ref") })).sort((a, b) => b.v - a.v);
+    N.hbar("c-all", rows, (v) => num(v, dP()), { left: 112 });
+    N.setTable("card-all", ["Market", uP()], rows.map((r) => [r.name, num(r.v, dP())]));
+  }
+  function spread() {
+    const k = i0(), a = val("NO2"), b = val("NO4"), d = N.rolling(a.map((v, i) => v == null || b[i] == null ? null : v - b[i]), SMOOTH).slice(k), T = t().slice(k);
+    const o = N.base({ legend: false, x: RANGE === "90" ? "day" : "month" });
+    o.series = [N.line("NO2 minus NO4", N.pairs(T, d), css("--s1"), { areaStyle: { color: css("--s1"), opacity: .15 } })];
+    o.tooltip.formatter = N.tip((x) => N.fmtDayY.format(x), (v) => `${signed(v, dP())} ${uP()}`);
+    N.chart("c-spread").setOption(o);
+    N.setTable("card-spread", ["Day", "NO2 − NO4"], T.map((x, i) => [N.fmtDayY.format(x), signed(d[i], dP())]).reverse());
+  }
+  function coupling() {
+    const C = P.coupling, m = C.periods[CP], rows = ZONES, cols = [...ZONES, "SE1", "SE2", "SE3", "FI", "DK1", "DE_LU", "NL"].filter((z) => C.zones.includes(z));
+    const cell = (a, b) => m[C.zones.indexOf(a)][C.zones.indexOf(b)];
+    document.getElementById("t-coupling").innerHTML = `<table class="heat"><thead><tr><th></th>${cols.map((z) => `<th>${N.SHORT[z] || z}</th>`).join("")}</tr></thead><tbody>${rows.map((a) =>
+      `<tr><th>${a}</th>${cols.map((b) => { if (a === b) return "<td>·</td>"; const v = cell(a, b), c = N.seq((v || 0) / 100); return v == null ? "<td>–</td>" : `<td style="background:${c.bg};color:${c.fg}" title="${a} and ${NAMES[b]}: same price ${num(v, 1)}% of the time">${num(v, 0)}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+    N.setTable("card-coupling", ["Zone", ...cols.map((z) => N.SHORT[z] || z)], rows.map((a) => [a, ...cols.map((b) => a === b ? "·" : num(cell(a, b), 1))]));
+  }
+  function months() {
+    const zs = MSET === "no" ? ZONES : Object.keys(P.zones), by = {};
+    P.days.forEach((d, i) => { const m = d.slice(0, 7); (by[m] = by[m] || []).push(i); });
+    const keys = Object.keys(by).sort().slice(-18), v = Object.fromEntries(zs.map((z) => { const a = val(z); return [z, keys.map((m) => mean(by[m].map((i) => a[i])))]; }));
+    const all = zs.flatMap((z) => v[z]).filter((x) => x != null).sort((a, b) => a - b), hi = all[Math.floor(all.length * .97)] || 1;
+    document.getElementById("t-month").innerHTML = `<table class="heat"><thead><tr><th></th>${keys.map((m) => `<th>${N.monthY(m).replace(" 20", " ’")}</th>`).join("")}</tr></thead><tbody>${zs.map((z) =>
+      `<tr><th style="white-space:nowrap">${N.esc(NAMES[z])}</th>${v[z].map((x, i) => { if (x == null) return "<td>–</td>"; const c = N.seq(x / hi); return `<td style="background:${c.bg};color:${c.fg}" title="${N.esc(NAMES[z])}, ${N.monthY(keys[i])}: ${num(x, dP())} ${uP()}">${num(x, 0)}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+    const sc = document.getElementById("t-month"); sc.scrollLeft = sc.scrollWidth;
+    N.setTable("card-month", ["Month", ...zs.map((z) => N.SHORT[z] || z)], keys.map((m, i) => [N.monthY(m), ...zs.map((z) => num(v[z][i], dP()))]).reverse());
+  }
+  async function heat() {
+    const z = HZ; if (!H[z]) H[z] = await N.load("hourly/" + z);
+    if (z !== HZ) return;
+    const h = H[z], k = Math.max(0, h.days.length - HR), days = h.days.slice(k), data = [], vals = [];
+    days.forEach((d, i) => { const p = h.prices[k + i], fx = h.fx[k + i], full = p.length;
+      for (let hr = 0; hr < 24; hr++) { const j = full === 23 ? (hr < 2 ? hr : hr === 2 ? null : hr - 1) : full === 25 ? (hr < 3 ? hr : hr + 1) : hr, v = j == null ? null : pv(p[j], fx); if (v != null) { data.push([i, hr, Math.round(v * 10) / 10]); vals.push(v); } } });
+    vals.sort((a, b) => a - b);
+    const o = N.base({ legend: false }); o.grid = { left: 52, right: 74, top: 8, bottom: 28 };
+    o.xAxis = N.cat(days, (d) => N.fmtDay.format(dms(d))); o.yAxis = { ...N.cat(Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0") + ":00"), (v) => v, { interval: 3 }), inverse: true };
+    const lo = Math.min(0, vals[Math.floor(vals.length * .01)]), hi = vals[Math.floor(vals.length * .985)];
+    o.visualMap = { min: Math.round(lo), max: Math.round(hi), calculable: false, orient: "vertical", right: 0, top: "middle", itemHeight: 160, itemWidth: 12, textStyle: { color: css("--text-secondary"), fontSize: 11 }, inRange: { color: [0, .25, .5, .75, 1].map((x) => N.seq(x).bg) }, text: [num(hi, 0), num(lo, 0)] };
+    o.series = [{ type: "heatmap", data, progressive: 0, itemStyle: { borderWidth: 0 }, emphasis: { itemStyle: { borderColor: css("--text-primary"), borderWidth: 1 } } }];
+    o.tooltip = { ...N.tipBox(), trigger: "item", formatter: (p) => `${N.dayY(days[p.value[0]])}, ${String(p.value[1]).padStart(2, "0")}:00<br><b>${num(p.value[2], dP())} ${uP()}</b>` };
+    N.chart("c-heat").setOption(o);
+    document.getElementById("card-heat-title").textContent = `Hour by hour in ${NAMES[z]}`;
+    N.setTable("card-heat", ["Day", ...Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"))], days.map((d, i) => [N.dayY(d), ...h.prices[k + i].slice(0, 24).map((v) => num(pv(v, h.fx[k + i]), 0))]).reverse());
+  }
+  function stats() {
+    const head = ["Year", "Average", "Average, øre/kWh", "Median", "Lowest hour", "Highest hour", "Daily spread", "Hours below zero", "Hours above €200"];
+    const rows = (P.stats[SZ] || []).slice().reverse().map((r) => [String(r.year), num(r.avg), num(r.avgNok), num(r.median), num(r.min), num(r.max), num(r.spread), num(r.negative, 0), num(r.above200, 0)]);
+    document.getElementById("t-stats").innerHTML = `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    N.setTable("card-stats", head, rows);
+  }
+  function ranged() { lines("c-zones", "card-zones", ZONES, SMOOTH); neighbours(); averages(); spread(); }
+  function setup() {
+    ready = true; CP = "12 months" in P.coupling.periods ? "12 months" : Object.keys(P.coupling.periods)[0];
+    const zs = ZONES.map((z) => [z, NAMES[z]]), all = Object.keys(P.zones).map((z) => [z, NAMES[z]]);
+    N.select("nb-zone", zs, NB, (v) => { NB = v; neighbours(); });
+    N.select("cp-period", Object.keys(P.coupling.periods).map((p) => [p, p[0] === "y" ? p.slice(1) : "Last " + p]), CP, (v) => { CP = v; coupling(); });
+    N.select("h-zone", all, HZ, (v) => { HZ = v; heat(); }); N.select("s-zone", all, SZ, (v) => { SZ = v; stats(); });
+    N.seg("range", (v) => { RANGE = v; ranged(); }); N.seg("smooth", (v) => { SMOOTH = +v; ranged(); });
+    N.seg("m-set", (v) => { MSET = v; months(); }); N.seg("h-range", (v) => { HR = +v; heat(); });
+  }
+  N.boot("prices.html", ["prices"], (p) => { P = p; if (!ready) setup(); kpis(); ranged(); coupling(); months(); stats(); heat().catch((e) => console.error(e)); });
+})();
+</script>
+</body>
+</html>

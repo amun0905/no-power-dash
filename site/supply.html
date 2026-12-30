@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Norwegian Power Market · Supply & demand</title>
+<meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
+<link rel="icon" href="data:,">
+<script src="config.js?v=20261230"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="common.js?v=20261230"></script>
+<link rel="stylesheet" href="style.css?v=20261230">
+</head>
+<body>
+<div class="banner" id="banner" role="alert"></div>
+<header>
+  <span class="meta" id="meta">Loading…</span>
+  <span class="spacer"></span>
+</header>
+
+<main>
+  <section class="kpis five" id="kpis" aria-label="Zone balances"></section>
+  <section class="grid">
+    <article class="card span-12" id="card-day">
+      <div class="card-head"><h2 id="card-day-title">Metered production and consumption</h2><span class="unit">GWh per day, 7-day average</span>
+        <div class="controls"><select id="z" aria-label="Area"></select><div class="seg" role="group" aria-label="Range" id="range"><button data-v="90" aria-pressed="false">90d</button><button data-v="365" aria-pressed="true">1y</button><button data-v="1095" aria-pressed="false">3y</button><button data-v="all" aria-pressed="false">All</button></div><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart tall" id="c-day"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Where the line is above the coloured area, the area is importing. Metered data arrive one to three days late.</p>
+      <p class="src">Source: Elhub</p>
+    </article>
+    <article class="card span-6" id="card-bal">
+      <div class="card-head"><h2>Surplus and deficit by zone</h2><span class="unit">TWh, last 12 months</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-bal"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Production minus consumption. Zones with a surplus tend to have the lower prices.</p>
+      <p class="src">Source: Elhub</p>
+    </article>
+    <article class="card span-6" id="card-new">
+      <div class="card-head"><h2 id="card-new-title">Wind and solar</h2><span class="unit">TWh per month</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-new"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Solar is only what is fed into the grid; what a house uses from its own roof is not metered here.</p>
+      <p class="src">Source: Elhub</p>
+    </article>
+    <article class="card span-12" id="card-use">
+      <div class="card-head"><h2 id="card-use-title">Who uses the power?</h2><span class="unit">TWh per month</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-use"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Primary is farming and fishing, secondary is industry and construction, tertiary is services.</p>
+      <p class="src">Source: Elhub</p>
+    </article>
+    <article class="card span-12" id="card-tab">
+      <div class="card-head"><h2 id="card-tab-title">Year by year</h2><span class="unit">TWh</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="scroll chart" style="height:auto" id="t-tab"></div>
+      <div class="table-wrap"></div>
+      <p class="note">This year runs to the latest metered day.</p>
+      <p class="src">Source: Elhub</p>
+    </article>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<script>
+(() => {
+  const N = ND, { ZONES, NAMES, css, color, num, signed, dms, monthY } = N, PG = [["hydro", "Hydro", "--s1"], ["wind", "Wind", "--s3"], ["thermal", "Thermal", "--s4"], ["solar", "Solar", "--s2"], ["other", "Other", "--ref"]],
+    CG = [["household", "Homes", "--s1"], ["cabin", "Cabins", "--s4"], ["tertiary", "Services", "--s3"], ["secondary", "Industry", "--s2"], ["primary", "Farming and fishing", "--s7"]];
+  let D = null, Z = "NO", RANGE = "365", ready = false;
+  // one series per group for a zone, or for Norway (all five zones must have the day)
+  const g = (side, key, z = Z) => { const s = D[side], zs = z === "NO" ? ZONES : [z]; return s.days.map((_, i) => { let t = 0; for (const x of zs) { const v = ((s.zones[x] || {})[key] || [])[i]; if (v == null) return null; t += v; } return t; }); };
+  const total = (side, keys, z) => { const a = keys.map((k) => g(side, k[0], z)); return a[0].map((_, i) => a.some((x) => x[i] == null) ? null : a.reduce((t, x) => t + x[i], 0)); };
+  const year = (a) => N.sum(a.slice(-365)) / 1000;
+  function kpis() {
+    document.getElementById("kpis").innerHTML = ZONES.map((z) => { const p = year(total("production", PG, z)), c = year(total("consumption", CG, z));
+      return N.kpi(`${NAMES[z]}, last 12 months`, signed(p - c), "TWh", `makes ${num(p, 0)}, uses ${num(c, 0)} TWh`, color(z)); }).join("");
+    const rows = ZONES.map((z) => ({ name: NAMES[z], v: year(total("production", PG, z)) - year(total("consumption", CG, z)), color: color(z) }));
+    N.hbar("c-bal", rows, (v) => signed(v), { left: 104 }); N.setTable("card-bal", ["Zone", "TWh"], rows.map((r) => [r.name, signed(r.v)]));
+  }
+  function daily() {
+    const days = D.production.days, i0 = RANGE === "all" ? 0 : Math.max(0, days.length - +RANGE), T = days.slice(i0).map(dms), ci = Object.fromEntries(D.consumption.days.map((d, i) => [d, i])), use = total("consumption", CG);
+    const s = PG.map(([k, n, c]) => [n, N.rolling(g("production", k), 7).slice(i0), css(c)]), u = N.rolling(days.map((d) => use[ci[d]] ?? null), 7).slice(i0), o = N.base({ x: RANGE === "90" ? "day" : "month" });
+    o.series = [...s.map(([n, a, c]) => N.area(n, N.pairs(T, a), c)), N.line("Consumption", N.pairs(T, u), css("--text-primary"))];
+    o.tooltip.formatter = N.tip((x) => N.fmtDayY.format(x) + " (7-day avg)", (v) => `${num(v, 1)} GWh`, { keep: true });
+    N.chart("c-day").setOption(o); document.getElementById("card-day-title").textContent = `Metered production and consumption, ${NAMES[Z]}`;
+    N.setTable("card-day", ["Day", ...s.map((x) => x[0]), "Consumption"], T.map((x, i) => [N.fmtDayY.format(x), ...s.map((a) => num(a[1][i])), num(u[i])]).reverse());
+  }
+  function monthly(side, groups, n) {    // only months with every day in
+    const days = D[side].days, by = {}; days.forEach((d, i) => { (by[d.slice(0, 7)] = by[d.slice(0, 7)] || []).push(i); });
+    const ms = Object.keys(by).sort().filter((m) => by[m].length >= new Date(+m.slice(0, 4), +m.slice(5), 0).getDate()).slice(-n);
+    return [ms, groups.map(([k, name, c]) => { const a = g(side, k); return [name, ms.map((m) => { const v = by[m].map((i) => a[i]); return v.some((x) => x == null) ? null : N.sum(v) / 1000; }), css(c)]; })];
+  }
+  function bars(id, card, side, groups, title, n = 36) {
+    const [ms, s] = monthly(side, groups, n), o = N.base(); o.xAxis = N.cat(ms, (m) => monthY(m)); o.series = s.map(([name, a, c]) => N.bar(name, a, c, "x"));
+    o.tooltip.formatter = N.tip((m) => monthY(m), (v) => `${num(v, 2)} TWh`, { keep: true }); N.chart(id).setOption(o); document.getElementById(card + "-title").textContent = title.startsWith("Who") ? `${title} in ${Z === "NO" ? "Norway" : Z}?` : `${title}, ${NAMES[Z]}`;
+    N.setTable(card, ["Month", ...s.map((x) => x[0])], ms.map((m, i) => [monthY(m), ...s.map((x) => num(x[1][i], 3))]).reverse());
+  }
+  function table() {
+    const P = D.production.days, C = D.consumption.days, ys = [...new Set(P.map((d) => d.slice(0, 4)))].sort().reverse(), yr = (days, a, y) => N.sum(a.map((v, i) => days[i].startsWith(y) ? v : null)) / 1000;
+    const p = PG.map((x) => g("production", x[0])), c = total("consumption", CG), head = ["Year", ...PG.map((x) => x[1]), "Production", "Consumption", "Net"];
+    const rows = ys.map((y) => { const v = p.map((a) => yr(P, a, y)), t = N.sum(v), u = yr(C, c, y); return [y, ...v.map((x) => num(x)), num(t), num(u), signed(t - u)]; });
+    document.getElementById("t-tab").innerHTML = `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    document.getElementById("card-tab-title").textContent = `Year by year, ${NAMES[Z]}`; N.setTable("card-tab", head, rows);
+  }
+  const draw = () => { daily(); bars("c-new", "card-new", "production", [PG[1], PG[3]], "Wind and solar"); bars("c-use", "card-use", "consumption", CG, "Who uses the power"); table(); };
+  N.boot("supply.html", ["supply"], (d) => { D = d; if (!ready) { ready = true; N.select("z", ["NO", ...ZONES].map((z) => [z, NAMES[z]]), Z, (v) => { Z = v; draw(); }); N.seg("range", (v) => { RANGE = v; daily(); }); } kpis(); draw(); }, { units: false });
+})();
+</script>
+</body>
+</html>

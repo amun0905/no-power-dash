@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Norwegian Power Market · Overview</title>
+<meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
+<link rel="icon" href="data:,">
+<script src="config.js?v=20261230"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="common.js?v=20261230"></script>
+<link rel="stylesheet" href="style.css?v=20261230">
+</head>
+<body>
+<div class="banner" id="banner" role="alert"></div>
+<header>
+  <span class="meta" id="meta">Loading…</span>
+  <span class="spacer"></span>
+</header>
+
+<main>
+  <section class="kpis" id="kpis" aria-label="Headline figures"></section>
+  <section class="grid">
+    <article class="card span-5" id="card-map">
+      <div class="card-head"><h2 id="card-map-title">Prices and flows right now</h2><span class="unit"><span data-u="P">øre/kWh</span> · today's average</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="map-wrap chart tall" id="map"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Colour and figure: average day-ahead price today. Arrows: measured flow, MW, thicker means more. Zones are placed roughly where they lie.</p>
+      <p class="src">Source: ENTSO-E (prices), Statnett (flows)</p>
+    </article>
+    <article class="card span-7" id="card-today">
+      <div class="card-head"><h2>Day-ahead price today and tomorrow</h2><span class="unit"><span data-u="P">øre/kWh</span> · 15-minute, excl. VAT</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart tall" id="c-today"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Tomorrow's prices are published around 13:00. The dashed line is now. Click a zone in the legend to hide or show it.</p>
+      <p class="src">Source: ENTSO-E</p>
+    </article>
+    <article class="card span-8" id="card-system">
+      <div class="card-head"><h2>Production and consumption in Norway</h2><span class="unit">GW · 15-minute, near real time</span>
+        <div class="controls"><div class="seg" role="group" aria-label="Range" id="sys-range"><button data-v="2" aria-pressed="false">48h</button><button data-v="7" aria-pressed="true">7d</button><button data-v="14" aria-pressed="false">14d</button></div><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-system"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Where the line is above the coloured area, Norway is importing.</p>
+      <p class="src">Source: Statnett</p>
+    </article>
+    <article class="card span-4" id="card-ext">
+      <div class="card-head"><h2>Exchange with neighbours</h2><span class="unit">MW · average of the last 24 hours, + export / − import</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-ext"></div>
+      <div class="table-wrap"></div>
+      <p class="note">The country at the other end of the line.</p>
+      <p class="src">Source: Statnett</p>
+    </article>
+    <article class="card span-12" id="card-net">
+      <div class="card-head"><h2>Net exchange by country</h2><span class="unit">GWh per day · + export / − import</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-net"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Bars above zero are exports from Norway, bars below are imports; the line is the net. Today is left out until the day is complete.</p>
+      <p class="src">Source: Statnett</p>
+    </article>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<script>
+(() => {
+  const N = ND, { ZONES, NAMES, css, color, num, signed, pv, uP, dP, mean } = N;
+  let D = null, RANGE = 7;
+  const COUNTRY = { SE1: "Sweden", SE2: "Sweden", SE3: "Sweden", DK1: "Denmark", DE_LU: "Germany", NL: "Netherlands", GB: "Great Britain", FI: "Finland" };
+  const CCOL = { Sweden: "--s8", Denmark: "--s6", Germany: "--s7", Netherlands: "--ref", "Great Britain": "--s4", Finland: "--s3" };
+  const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: N.TZ, year: "numeric", month: "2-digit", day: "2-digit" });
+  const dayAvg = (z, d) => { const q = D.hours; if (!q.prices[z]) return null; return mean(q.t.map((t, i) => dayKey.format(t) === d ? pv(q.prices[z][i], q.fx[i]) : null)); };
+  const shift = (d, n) => new Date(Date.parse(d + "T12:00Z") + n * 864e5).toISOString().slice(0, 10);
+
+  function latestSystem() {
+    const s = D.system.series, t = D.system.t; if (!s) return null;
+    const g = ["ProductionHydro", "ProductionWind", "ProductionThermal", "ProductionNotSpecified"];
+    for (let i = t.length - 1; i >= 0; i--) if (s.ConsumptionTotal[i] != null && s.ProductionHydro[i] != null && s.ProductionWind && s.ProductionWind[i] != null)
+      return { t: t[i], prod: g.reduce((a, k) => a + ((s[k] || [])[i] || 0), 0), cons: s.ConsumptionTotal[i], hydro: s.ProductionHydro[i], wind: s.ProductionWind[i] };
+    return null;
+  }
+  function kpis() {
+    const y = shift(D.today, -1), s = latestSystem();
+    const z = ZONES.map((k) => { const a = dayAvg(k, D.today), b = dayAvg(k, y), t = dayAvg(k, shift(D.today, 1));
+      return N.kpi(`${NAMES[k]}, today`, num(a, dP()), uP(), `${t != null ? `tomorrow ${num(t, dP())}` : `yesterday ${num(b, dP())}`}`, color(k)); });
+    const net = s ? s.prod - s.cons : null;
+    document.getElementById("kpis").innerHTML = z.join("") + N.kpi(net == null ? "Net exchange" : net >= 0 ? "Net export now" : "Net import now", net == null ? "–" : num(Math.abs(net) / 1000, 1), "GW",
+      s ? `production ${num(s.prod / 1000, 1)}, use ${num(s.cons / 1000, 1)} GW at ${N.fmtHM.format(s.t)}` : "");
+  }
+
+  // ---------- map ----------
+  const POS = { NO4: [330, 62], NO3: [215, 175], NO5: [95, 268], NO1: [262, 300], NO2: [120, 385], SE1: [455, 78], SE2: [415, 185], SE3: [430, 318], FI: [520, 28], DK1: [262, 440], GB: [-22, 385], NL: [70, 470], DE_LU: [185, 480] };
+  function map() {
+    const val = Object.fromEntries(Object.keys(POS).map((z) => [z, dayAvg(z, D.today)]));
+    const vs = Object.values(val).filter((v) => v != null), lo = Math.min(...vs), hi = Math.max(...vs);
+    const f = D.flows.latest ? D.flows.latest.mw : {};
+    let s = `<svg viewBox="-54 0 606 510" role="img" aria-label="Average price today per zone and current flows between zones"><defs><marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="${css("--text-muted")}"/></marker></defs>`;
+    const labels = [];
+    for (const [k, mw] of Object.entries(f)) {
+      let [a, b] = k.split(">"); if (!POS[a] || !POS[b] || mw == null) continue;
+      if (mw < 0) [a, b] = [b, a];
+      const [x1, y1] = POS[a], [x2, y2] = POS[b], L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+      const cut = (z, dx, dy) => { const w = z.startsWith("NO") ? 39 : 27, h = z.startsWith("NO") ? 25 : 20; return Math.min(w / Math.max(1e-6, Math.abs(dx)), h / Math.max(1e-6, Math.abs(dy))) + 3; };
+      const c1 = cut(a, ux, uy), c2 = cut(b, ux, uy) + 3, m = Math.abs(mw);
+      const p = [x1 + ux * c1, y1 + uy * c1, x2 - ux * c2, y2 - uy * c2];
+      s += `<line x1="${p[0]}" y1="${p[1]}" x2="${p[2]}" y2="${p[3]}" stroke="${css("--text-muted")}" stroke-width="${m < 25 ? 1 : 1 + m / 500}" stroke-opacity=".75" ${m < 25 ? 'stroke-dasharray="3 3"' : 'marker-end="url(#ah)"'}><title>${N.SHORT[a] || a} to ${N.SHORT[b] || b}: ${num(m, 0)} MW</title></line>`;
+      labels.push(`<text x="${(p[0] + p[2]) / 2}" y="${(p[1] + p[3]) / 2 + 3.5}" text-anchor="middle" font-size="10.5" fill="${css("--text-secondary")}" stroke="${css("--surface-1")}" stroke-width="3.5" paint-order="stroke">${num(m, 0)}</text>`);
+    }
+    for (const [z, [x, y]] of Object.entries(POS)) {
+      const no = z.startsWith("NO"), w = no ? 78 : 54, h = no ? 50 : 40, c = val[z] == null ? { bg: css("--grid"), fg: css("--text-primary") } : N.seq((val[z] - lo) / Math.max(1e-9, hi - lo));
+      s += `<g><title>${N.esc(NAMES[z])}: ${num(val[z], dP())} ${uP()}</title><rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="7" fill="${c.bg}" stroke="${no ? css("--text-primary") : css("--border")}" stroke-width="${no ? 1.4 : 1}"/>` +
+        `<text x="${x}" y="${y - (no ? 6 : 4)}" text-anchor="middle" font-size="${no ? 12 : 11}" fill="${c.fg}">${N.SHORT[z] || z}</text><text x="${x}" y="${y + (no ? 14 : 12)}" text-anchor="middle" font-size="${no ? 16 : 12.5}" font-weight="650" fill="${c.fg}">${num(val[z], no ? dP() : 0)}</text></g>`;
+    }
+    document.getElementById("map").innerHTML = s + labels.join("") + "</svg>";
+    document.getElementById("card-map-title").textContent = D.flows.latest ? `Prices today, and flows at ${N.fmtHM.format(D.flows.latest.t)}` : "Prices today";
+    N.setTable("card-map", ["Zone or link", "Value"], [...Object.keys(POS).map((z) => [NAMES[z], `${num(val[z], dP())} ${uP()}`]), ...Object.entries(f).map(([k, v]) => [k.replace(">", " to ").replace("DE_LU", "DE"), `${num(v, 0)} MW`])]);
+  }
+
+  function today() {
+    const q = D.quarters, o = N.base({ x: "hour", scale: true });
+    o.yAxis.scale = true;
+    o.series = ZONES.filter((z) => q.prices[z]).map((z) => N.line(NAMES[z], N.pairs(q.t, q.prices[z].map((v, i) => pv(v, q.fx[i]))), color(z), { step: "end" }));
+    const last = q.t.filter((_, i) => ZONES.some((z) => q.prices[z] && q.prices[z][i] != null)).pop();
+    o.xAxis.min = q.t[0]; o.xAxis.max = last + 9e5;
+    o.xAxis.axisLabel.formatter = (v) => N.fmtHM.format(v) === "00:00" ? `{b|${N.fmtDayLocal.format(v)}}` : N.fmtHM.format(v);
+    o.xAxis.axisLabel.rich = { b: { fontWeight: 650, fontSize: 11, color: css("--text-secondary") } };
+    if (o.series[0]) o.series[0].markLine = { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: css("--text-muted"), type: "dashed" }, data: [{ xAxis: D.now }] };
+    o.tooltip.formatter = N.tip((x) => N.fmtDT.format(x), (v) => `${num(v, dP())} ${uP()}`);
+    N.chart("c-today").setOption(o);
+    N.setTable("card-today", ["Time", ...ZONES], q.t.map((t, i) => [N.fmtDT.format(t), ...ZONES.map((z) => num(pv((q.prices[z] || [])[i], q.fx[i]), dP()))]));
+  }
+
+  function system() {
+    const S = D.system; if (!S.t) return;
+    const i0 = S.t.findIndex((t) => t >= D.now - RANGE * 864e5), t = S.t.slice(i0), g = (k) => (S.series[k] || []).slice(i0).map((v) => v == null ? null : v / 1000);
+    const o = N.base({ x: RANGE <= 2 ? "hour" : "local" });
+    const rest = g("ProductionThermal").map((v, i) => (v || 0) + ((g("ProductionNotSpecified")[i]) || 0));
+    o.series = [N.area("Hydro", N.pairs(t, g("ProductionHydro")), css("--s1")), N.area("Wind", N.pairs(t, g("ProductionWind")), css("--s3")), N.area("Thermal and other", N.pairs(t, rest), css("--s4")),
+                N.line("Consumption", N.pairs(t, g("ConsumptionTotal")), css("--text-primary"))];
+    o.tooltip.formatter = N.tip((x) => N.fmtDT.format(x), (v) => `${num(v, 2)} GW`, { keep: true });
+    N.chart("c-system").setOption(o);
+    N.setTable("card-system", ["Time", "Hydro", "Wind", "Thermal and other", "Consumption"], t.map((x, i) => [N.fmtDT.format(x), num(g("ProductionHydro")[i], 2), num(g("ProductionWind")[i], 2), num(rest[i], 2), num(g("ConsumptionTotal")[i], 2)]).reverse().slice(0, 700));
+  }
+  function exchange() {
+    const F = D.flows, names = Object.keys(F.external), i0 = Math.max(0, F.t.length - 24);
+    const rows = names.map((z) => ({ name: NAMES[z], v: mean(F.external[z].slice(i0)), color: css(CCOL[COUNTRY[z]]) })).sort((a, b) => b.v - a.v);
+    N.hbar("c-ext", rows, (v) => signed(v, 0), { left: 112 });
+    N.setTable("card-ext", ["Neighbour", "MW"], rows.map((r) => [r.name, signed(r.v, 0)]));
+    const days = {}; F.t.forEach((t, i) => { const d = dayKey.format(t); if (d >= D.today) return; const x = days[d] = days[d] || { n: 0 }; x.n++; names.forEach((z) => { const v = F.external[z][i]; if (v != null) x[COUNTRY[z]] = (x[COUNTRY[z]] || 0) + v / 1000; }); });
+    const ds = Object.keys(days).sort().filter((d) => days[d].n >= 23), cs = Object.keys(CCOL);
+    const o = N.base(); o.xAxis = N.cat(ds, (d) => N.fmtDay.format(N.dms(d)));
+    o.series = [...cs.map((c) => N.bar(c, ds.map((d) => days[d][c] ?? null), css(CCOL[c]), "x")),
+                N.line("Net", ds.map((d) => cs.reduce((a, c) => a + (days[d][c] || 0), 0)), css("--text-primary"), { symbol: "circle", showSymbol: true, symbolSize: 5 })];
+    o.tooltip.formatter = N.tip((d) => N.dayY(d), (v) => `${signed(v, 1)} GWh`, { keep: true });
+    N.chart("c-net").setOption(o);
+    N.setTable("card-net", ["Day", ...cs, "Net"], ds.map((d) => [N.dayY(d), ...cs.map((c) => signed(days[d][c], 1)), signed(cs.reduce((a, c) => a + (days[d][c] || 0), 0), 1)]).reverse());
+  }
+  N.seg("sys-range", (v) => { RANGE = +v; if (D) system(); });
+  N.boot("index.html", ["overview"], (d) => { D = d; kpis(); map(); today(); system(); exchange(); });
+})();
+</script>
+</body>
+</html>

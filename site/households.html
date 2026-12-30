@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Norwegian Power Market · Households</title>
+<meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
+<link rel="icon" href="data:,">
+<script src="config.js?v=20261230"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="common.js?v=20261230"></script>
+<link rel="stylesheet" href="style.css?v=20261230">
+</head>
+<body>
+<div class="banner" id="banner" role="alert"></div>
+<header>
+  <span class="meta" id="meta">Loading…</span>
+  <span class="spacer"></span>
+</header>
+
+<main>
+  <section class="kpis" id="kpis" aria-label="Household figures"></section>
+  <section class="grid">
+    <article class="card span-8" id="card-price">
+      <div class="card-head"><h2 id="card-price-title">Spot, strømstøtte or Norgespris?</h2><span class="unit">øre/kWh, daily average, <span class="vat"></span></span>
+        <div class="controls"><select id="z" aria-label="Zone"></select><div class="seg" role="group" aria-label="VAT" id="vat"><button data-v="1" aria-pressed="true">Incl. VAT</button><button data-v="0" aria-pressed="false">Excl.</button></div><div class="seg" role="group" aria-label="Range" id="range"><button data-v="90" aria-pressed="false">90d</button><button data-v="365" aria-pressed="true">1y</button><button data-v="all" aria-pressed="false">All</button></div><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-price"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Power only: grid tariff, taxes on use and the supplier's mark-up come on top and are the same either way. Homes in Nordland, Troms and Finnmark pay no VAT on electricity, so NO4 is always shown without it.</p>
+      <details class="method"><summary>How this is calculated</summary><p><b>Spot</b> is the plain average of the day's hourly prices. <b>With strømstøtte</b> the state pays 90% of the price above a threshold, hour by hour:
+ 77 øre in 2026 and 79 øre in 2027, before VAT (75 in 2025, 73 in 2024, 70 in autumn 2023). <b>Norgespris</b> is a fixed 40 øre before VAT (50 with) from 1 October 2025, and 45 øre (56.25 with) in 2027.
+ Both schemes cover up to 5,000 kWh a month for a home. A cabin cannot get strømstøtte, but can choose Norgespris for up to 1,000 kWh a month.</p>
+ <p>Every hour counts equally here. A home uses more in some hours than in others; the monthly bills below take that into account.</p></details>
+      <p class="src">Source: ENTSO-E, Norges Bank; rules from <a href="https://www.regjeringen.no/no/tema/energi/strom/id2900232/" target="_blank" rel="noopener">regjeringen.no</a>; own calculation</p>
+    </article>
+    <article class="card span-4" id="card-share">
+      <div class="card-head"><h2 id="card-share-title">Who has chosen Norgespris?</h2><span class="unit">% of meters</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-share"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Latest day. NO4 has had the lowest spot prices, so the fixed price has had least to offer there.</p>
+      <p class="src">Source: Elhub</p>
+    </article>
+    <article class="card span-8" id="card-bill">
+      <div class="card-head"><h2 id="card-bill-title">The monthly power bill for a typical home</h2><span class="unit">kr, <span class="vat"></span></span>
+        <div class="controls"><select id="size" aria-label="Home size"></select><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-bill"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Elhub's own comparison: its estimate of what a home of this size used that month, priced three ways. Power only. The latest month is not complete.</p>
+      <p class="src">Source: Elhub</p>
+    </article>
+    <article class="card span-4" id="card-saved">
+      <div class="card-head"><h2 id="card-saved-title">What Norgespris has saved</h2><span class="unit">kr, <span class="vat"></span>, against spot with strømstøtte</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-saved"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Sum of the months shown to the left. Below zero, the home would have paid less on spot. A cabin is compared with plain spot, because it cannot get strømstøtte.</p>
+      <p class="src">Source: Elhub; own sum</p>
+    </article>
+    <article class="card span-6" id="card-up">
+      <div class="card-head"><h2>Homes on Norgespris over time</h2><span class="unit">% of homes</span>
+        <div class="controls"><div class="seg" role="group" aria-label="Homes or cabins" id="grp"><button data-v="household" aria-pressed="true">Homes</button><button data-v="cabin" aria-pressed="false">Cabins</button></div><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-up"></div>
+      <div class="table-wrap"></div>
+      <p class="src">Source: Elhub</p>
+    </article>
+    <article class="card span-6" id="card-band">
+      <div class="card-head"><h2>Bigger homes switch more</h2><span class="unit">% of homes on Norgespris, by yearly use</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-band"></div>
+      <div class="table-wrap"></div>
+      <p class="note">The more power a home uses, the more it gains from a low fixed price.</p>
+      <p class="src">Source: Elhub</p>
+    </article>
+    <article class="card span-6" id="card-prof">
+      <div class="card-head"><h2>Do homes on Norgespris use power differently?</h2><span class="unit">kWh per home and hour</span>
+        <div class="controls"><select id="month" aria-label="Month"></select><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-prof"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Average weekday and weekend together, homes using 8,000–16,000 kWh a year. Homes chose for themselves, so a difference can come from who switched as well as from the fixed price.</p>
+      <p class="src">Source: Elhub; own calculation</p>
+    </article>
+    <article class="card span-6" id="card-cap">
+      <div class="card-head"><h2>Do they still avoid the dear hours?</h2><span class="unit">price paid on spot relative to the average hour</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-cap"></div>
+      <div class="table-wrap"></div>
+      <p class="note">If a group's use were spread evenly, its value would be 1.00. Above 1 means more use in dear hours. If homes on Norgespris stopped caring about the price, their line would rise away from the other.</p>
+      <p class="src">Source: Elhub, ENTSO-E; own calculation</p>
+    </article>
+    <article class="card span-12" id="card-state">
+      <div class="card-head"><h2>What the two schemes cost the state</h2><span class="unit">million kr per month, excl. VAT</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-state"></div>
+      <div class="table-wrap"></div>
+      <p class="note"><span id="state-note"></span></p>
+      <details class="method"><summary>How this is calculated</summary><p><b>Norgespris</b>: every metered kWh on Norgespris × (spot price − fixed price), hour by hour, for homes and cabins. When spot is below the fixed price the state earns, and the amount is negative.
+ <b>Strømstøtte</b>: every metered kWh of homes that are <i>not</i> on Norgespris × 90% of the price above the threshold.</p>
+ <p>This is an estimate. It leaves out the monthly caps (5,000 kWh for a home, 1,000 for a cabin), which makes it somewhat too high, and it leaves out VAT, housing associations and district heating, which makes it too low.</p></details>
+      <p class="src">Source: Elhub, ENTSO-E; own calculation</p>
+    </article>
+    <article class="card span-7" id="card-ssb">
+      <div class="card-head"><h2>What households pay in all</h2><span class="unit">øre/kWh, quarterly, whole country</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-ssb"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Statistics Norway's average across all contracts. Support is drawn below zero because it is taken off the bill; the line is what is left to pay.</p>
+      <p class="src">Source: <a href="https://www.ssb.no/en/statbank/table/09387" target="_blank" rel="noopener">SSB table 09387</a></p>
+    </article>
+    <article class="card span-5" id="card-con">
+      <div class="card-head"><h2>Price by type of contract</h2><span class="unit">øre/kWh excl. taxes and support</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-con"></div>
+      <div class="table-wrap"></div>
+      <p class="note"><span id="con-note"></span></p>
+      <p class="src">Source: <a href="https://www.ssb.no/en/statbank/table/14491" target="_blank" rel="noopener">SSB table 14491</a></p>
+    </article>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<script>
+(() => {
+  const N = ND, { ZONES, NAMES, css, color, num, signed, mean, dms, dayY, monthY } = N;
+  let D = null, Z = "NO1", VAT = true, RANGE = "365", SIZE = "household|16000", GRP = "household", MONTH = null, ready = false;
+  const f = (z) => VAT && z !== "NO4" ? 1.25 : 1, vatText = () => !VAT ? "excl. VAT" : Z === "NO4" ? "no VAT in the north" : "incl. VAT";
+  const last = (a) => a[a.length - 1], lastOf = (a) => { for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; };
+  const TRIO = () => [["Spot", css("--ref")], ["Spot with strømstøtte", css("--s1")], ["Norgespris", css("--s2")]];
+  const cabin = () => SIZE.startsWith("cabin"), sizeName = () => ({ "household|8000": "8,000 kWh a year", "household|16000": "16,000 kWh a year", "household|25000": "25,000 kWh a year", "cabin|5000": "cabin, 5,000 kWh a year" }[SIZE]);
+
+  function kpis() {
+    const d = D.daily, k = f(Z), n30 = (a) => mean(a.slice(-30)), u = D.uptake.household, c = (D.cost["household|16000"] || {})[Z], nat = u ? lastOf(u.NO) : null;
+    const y = c ? last(c.month).slice(0, 4) : "", saved = c ? c.month.reduce((s, m, i) => m.startsWith(y) ? s + (c.support[i] - c.norgespris[i]) * k : s, 0) : null;
+    document.getElementById("kpis").innerHTML = [
+      N.kpi(`Spot in ${Z}, last 30 days`, num(n30(d.spot[Z]) * k), "øre/kWh", vatText()), N.kpi("With strømstøtte", num(n30(d.support[Z]) * k), "øre/kWh", "same 30 days, every hour equal"),
+      N.kpi("Norgespris", num(last(d.norgespris) * k, 2).replace(/0$/, ""), "øre/kWh", `strømstøtte starts above ${num(last(d.threshold) * k, 2).replace(/\.?0+$/, "")}`),
+      N.kpi("Homes on Norgespris", num(nat, 0), "%", `whole country; ${num(lastOf((u.share || {})[Z] || []), 0)}% in ${Z}`),
+      N.kpi(`Saved with Norgespris in ${y}`, num(saved, 0), "kr", `16,000 kWh home in ${Z}, against strømstøtte`),
+      N.kpi("Households paid in all", num(lastOf(D.ssb.KraftOgNettIUStrSt || [])), "øre/kWh", `${last(D.ssb.quarter || [""])}, after support, incl. grid and taxes`)].join("");
+  }
+  function price() {
+    const d = D.daily, k = f(Z), i0 = RANGE === "all" ? 0 : Math.max(0, d.days.length - +RANGE), w = RANGE === "90" ? 1 : 7, cut = (a) => N.rolling(a, w).slice(i0).map((v) => v == null ? null : v * k), T = d.days.slice(i0).map(dms);
+    const s = [cut(d.spot[Z]), cut(d.support[Z]), d.norgespris.slice(i0).map((v) => v == null ? null : v * k)], o = N.base({ x: RANGE === "90" ? "day" : "month" });
+    o.series = TRIO().map(([n, c], i) => N.line(n, N.pairs(T, s[i]), c, { lineStyle: { width: i ? 2.4 : 1.6 } }));
+    o.tooltip.formatter = N.tip((x) => N.fmtDayY.format(x) + (w > 1 ? " (7-day avg)" : ""), (v) => `${num(v)} øre/kWh`, { keep: true });
+    N.chart("c-price").setOption(o); document.getElementById("card-price-title").textContent = `Spot, strømstøtte or Norgespris in ${Z}?`;
+    N.setTable("card-price", ["Day", "Spot", "With strømstøtte", "Norgespris"], T.map((x, i) => [N.fmtDayY.format(x), ...s.map((a) => num(a[i]))]).reverse());
+  }
+  function bills() {
+    const all = D.cost[SIZE] || {}, c = all[Z]; if (!c) return; const k = f(Z), o = N.base(); o.xAxis = N.cat(c.month, (m) => monthY(m));
+    const s = [c.spot, c.support, c.norgespris], idx = cabin() ? [0, 2] : [0, 1, 2], T = TRIO();
+    o.series = idx.map((i) => N.bar(T[i][0], s[i].map((v) => v * k), T[i][1], undefined, { barGap: "8%", barCategoryGap: "28%" }));
+    o.tooltip.formatter = N.tip((m) => monthY(m), (v) => `${num(v, 0)} kr`, { keep: true, extra: (i) => N.row("", "Use", num(c.kwh[i], 0) + " kWh") });
+    N.chart("c-bill").setOption(o); document.getElementById("card-bill-title").textContent = `The monthly power bill in ${Z}, ${sizeName()}`;
+    N.setTable("card-bill", ["Month", "Use, kWh", ...idx.map((i) => T[i][0])], c.month.map((m, i) => [monthY(m), num(c.kwh[i], 0), ...idx.map((j) => num(s[j][i] * k, 0))]).reverse());
+    const rows = ZONES.filter((z) => all[z]).map((z) => ({ name: NAMES[z], v: all[z].month.reduce((a, _, i) => a + ((cabin() ? all[z].spot[i] : all[z].support[i]) - all[z].norgespris[i]) * f(z), 0), color: color(z) }));
+    N.hbar("c-saved", rows, (v) => num(v, 0) + " kr", { left: 104 }); document.getElementById("card-saved-title").textContent = `What Norgespris has saved since ${monthY(c.month[0])}`;
+    N.setTable("card-saved", ["Zone", "kr"], rows.map((r) => [r.name, num(r.v, 0)]));
+  }
+  function uptake() {
+    const h = D.uptake.household, cb = D.uptake.cabin; if (!h) return;
+    const o = N.base(); o.yAxis.max = 100; o.xAxis = N.cat(ZONES, (z) => z); const lv = (u, z) => u && u.share[z] ? lastOf(u.share[z]) : null;
+    o.series = [["Homes", h, "--s1"], ["Cabins", cb, "--s3"]].filter((x) => x[1]).map(([n, u, c]) => N.bar(n, ZONES.map((z) => lv(u, z)), css(c), undefined, { barGap: "8%", barCategoryGap: "34%", label: { show: true, position: "top", fontSize: 11, color: css("--text-secondary"), formatter: (p) => num(p.value, 0) } }));
+    o.tooltip.formatter = N.tip((z) => NAMES[z], (v) => num(v) + "%", { keep: true });
+    N.chart("c-share").setOption(o); document.getElementById("card-share-title").textContent = "Who has chosen Norgespris?";
+    N.setTable("card-share", ["Zone", "Homes %", "Homes on Norgespris", "Cabins %"], ZONES.map((z) => [NAMES[z], num(lv(h, z)), num(h.meters[z], 0), num(lv(cb, z))]));
+    const u = D.uptake[GRP]; if (u) { const T = u.days.map(dms), q = N.base({ x: "month" }); q.yAxis.max = 100;
+      q.series = [...ZONES.filter((z) => u.share[z]).map((z) => N.line(NAMES[z], N.pairs(T, u.share[z]), color(z))), N.line("Norway", N.pairs(T, u.NO), css("--text-primary"), { lineStyle: { type: "dashed" } })];
+      q.tooltip.formatter = N.tip((x) => N.fmtDayY.format(x), (v) => num(v) + "%"); N.chart("c-up").setOption(q);
+      N.setTable("card-up", ["Day", ...ZONES, "Norway"], T.map((x, i) => [N.fmtDayY.format(x), ...ZONES.map((z) => num((u.share[z] || [])[i])), num(u.NO[i])]).reverse()); }
+    const b = D.bands, p = N.base(), C = ["--s1", "--s3", "--s7"]; p.yAxis.max = 100; p.xAxis = N.cat(ZONES, (z) => z);
+    p.series = b.labels.map((l, i) => N.bar(l, ZONES.map((z) => (b.share[z] || [])[i] ?? null), css(C[i]), undefined, { barGap: "8%", barCategoryGap: "30%" })); p.tooltip.formatter = N.tip((z) => NAMES[z], (v) => num(v) + "%", { keep: true });
+    N.chart("c-band").setOption(p); N.setTable("card-band", ["Zone", ...b.labels], ZONES.map((z) => [NAMES[z], ...b.labels.map((_, i) => num((b.share[z] || [])[i]))]));
+  }
+  function behaviour() {
+    const P = (D.profile[Z] || {})[MONTH], hrs = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0") + ":00"), two = [["On Norgespris", css("--s2")], ["Not on Norgespris", css("--s1")]];
+    const o = N.base(); o.xAxis = N.cat(hrs, (h) => h);
+    o.series = P ? [N.line(two[0][0], P.norgespris, two[0][1]), N.line(two[1][0], P.other, two[1][1])] : []; o.tooltip.formatter = N.tip((h) => `${h}, ${monthY(MONTH)}, ${Z}`, (v) => num(v, 2) + " kWh", { keep: true });
+    N.chart("c-prof").setOption(o); if (P) N.setTable("card-prof", ["Hour", two[0][0], two[1][0]], hrs.map((h, i) => [h, num(P.norgespris[i], 3), num(P.other[i], 3)]));
+    const c = D.capture[Z], q = N.base({ scale: true }); if (!c) { N.chart("c-cap").setOption({ ...q, series: [] }); return; }
+    q.xAxis = N.cat(c.month, (m) => monthY(m)); q.yAxis.axisLabel.formatter = (v) => num(v, 2);
+    q.series = [N.line(two[0][0], c.norgespris, two[0][1], { symbol: "circle", showSymbol: true }), N.line(two[1][0], c.other, two[1][1], { symbol: "circle", showSymbol: true })];
+    q.tooltip.formatter = N.tip((m) => `${monthY(m)}, ${Z}`, (v) => num(v, 3), { keep: true }); N.chart("c-cap").setOption(q);
+    N.setTable("card-cap", ["Month", two[0][0], two[1][0]], c.month.map((m, i) => [monthY(m), num(c.norgespris[i], 3), num(c.other[i], 3)]).reverse());
+  }
+  function state() {
+    const s = D.state; if (!s.month) return; const add = (o) => s.month.map((_, i) => N.sum(Object.values(o).map((a) => a[i]))), a = add(s.norgespris), b = add(s.support), o = N.base(); o.xAxis = N.cat(s.month, (m) => monthY(m));
+    o.series = [N.bar("Norgespris", a, css("--s2"), "x", { barMaxWidth: 46 }), N.bar("Strømstøtte", b, css("--s1"), "x", { barMaxWidth: 46 })];
+    o.tooltip.formatter = N.tip((m) => monthY(m), (v) => `${num(v, 0)} million kr`, { keep: true, extra: (i) => N.row("", "Together", num((a[i] || 0) + (b[i] || 0), 0) + " million kr") });
+    N.chart("c-state").setOption(o); const y = last(s.month).slice(0, 4), t = (x) => s.month.reduce((r, m, i) => m.startsWith(y) ? r + (x[i] || 0) : r, 0) / 1000;
+    document.getElementById("state-note").textContent = `So far in ${y}: about ${num(t(a))} billion kr for Norgespris and ${num(t(b))} billion kr for strømstøtte to homes. Our own estimate from metered use, through ${dayY(s.through)}.`;
+    N.setTable("card-state", ["Month", "Norgespris", "Strømstøtte", ...ZONES.map((z) => "Norgespris " + z)], s.month.map((m, i) => [monthY(m), num(a[i], 0), num(b[i], 0), ...ZONES.map((z) => num((s.norgespris[z] || [])[i], 0))]).reverse());
+  }
+  function ssb() {
+    const s = D.ssb; if (s.quarter) { const k = Math.max(0, s.quarter.length - 28), qs = s.quarter.slice(k), g = (n) => s[n].slice(k), o = N.base(); o.xAxis = N.cat(qs, (x) => x);
+      const tax = g("KraftOgNettIA").map((v, i) => v - g("KraftOgNettUA")[i]);
+      o.series = [N.bar("Power", g("KraftprisUA"), css("--s1"), "x"), N.bar("Grid", g("NettleieUA"), css("--s3"), "x"), N.bar("Taxes", tax, css("--s4"), "x"), N.bar("Support", g("StoetteMyndighet").map((v) => v ? -v : 0), css("--s5"), "x"), N.line("Left to pay", g("KraftOgNettIUStrSt"), css("--text-primary"))];
+      o.tooltip.formatter = N.tip((x) => x, (v) => num(v) + " øre/kWh", { keep: true }); N.chart("c-ssb").setOption(o);
+      N.setTable("card-ssb", ["Quarter", "Power", "Grid", "Taxes", "Support", "Left to pay"], s.quarter.map((x, i) => [x, num(s.KraftprisUA[i]), num(s.NettleieUA[i]), num(s.KraftOgNettIA[i] - s.KraftOgNettUA[i]), num(s.StoetteMyndighet[i]), num(s.KraftOgNettIUStrSt[i])]).reverse()); }
+    const c = D.contracts; if (c.quarter) { const k = Math.max(0, c.quarter.length - 28), o = N.base(); o.xAxis = N.cat(c.quarter.slice(k), (x) => x); L = [["1.2", "Tied to spot", "--s1"], ["1.1", "Fixed price", "--s2"], ["1.3", "Variable price", "--s3"]];
+      o.series = L.map(([i, n, col]) => N.line(n, c.price[i].slice(k), css(col))); o.tooltip.formatter = N.tip((x) => x, (v) => num(v) + " øre/kWh"); N.chart("c-con").setOption(o);
+      document.getElementById("con-note").textContent = `Contracts tied to the spot price covered ${num(lastOf(c.share["1.2"]), 0)}% of household use in ${last(c.quarter)}.`;
+      N.setTable("card-con", ["Quarter", ...L.map((x) => x[1])], c.quarter.map((x, i) => [x, ...L.map(([j]) => num(c.price[j][i]))]).reverse()); }
+  }
+  let L;
+  const zoneDraw = () => { document.querySelectorAll(".vat").forEach((e) => { e.textContent = vatText(); }); kpis(); price(); bills(); behaviour(); };
+  function setup() {
+    ready = true; const ms = [...new Set(Object.values(D.profile).flatMap((p) => Object.keys(p)))].sort().reverse(); MONTH = ms[1] || ms[0];
+    N.select("z", ZONES.map((z) => [z, NAMES[z]]), Z, (v) => { Z = v; zoneDraw(); }); N.seg("vat", (v) => { VAT = v === "1"; zoneDraw(); }); N.seg("range", (v) => { RANGE = v; price(); });
+    N.select("size", [["household|8000", "Home, 8,000 kWh"], ["household|16000", "Home, 16,000 kWh"], ["household|25000", "Home, 25,000 kWh"], ["cabin|5000", "Cabin, 5,000 kWh"]], SIZE, (v) => { SIZE = v; bills(); });
+    N.select("month", ms.map((m) => [m, monthY(m)]), MONTH, (v) => { MONTH = v; behaviour(); }); N.seg("grp", (v) => { GRP = v; uptake(); });
+  }
+  N.boot("households.html", ["retail"], (d) => { D = d; if (!ready) setup(); zoneDraw(); uptake(); state(); ssb(); }, { units: false });
+})();
+</script>
+</body>
+</html>

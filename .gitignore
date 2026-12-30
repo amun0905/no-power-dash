@@ -6,3 +6,4 @@ data/
 *.tmp
 .env
 entsoe_debug_*.json
+demo-data/

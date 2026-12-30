@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Norwegian Power Market · Guide</title>
+<meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
+<link rel="icon" href="data:,">
+<script src="config.js?v=20261230"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="common.js?v=20261230"></script>
+<link rel="stylesheet" href="style.css?v=20261230">
+</head>
+<body>
+<div class="banner" id="banner" role="alert"></div>
+<header>
+  <span class="meta" id="meta">Loading…</span>
+  <span class="spacer"></span>
+</header>
+
+<main>
+  <article class="prose">
+    <p>A short guide to what the dashboard shows and how the figures are made. The <a href="https://amun0905.github.io/gb-power-dash/guide.html">guide to the GB power market</a> explains auctions, imbalance and balancing in more depth.</p>
+    <ol class="toc">
+      <li><a href="#zones">Five price zones</a></li><li><a href="#price">How the price is set</a></li><li><a href="#units">Units</a></li><li><a href="#balance">Hydrological balance</a></li>
+      <li><a href="#battery">Battery earnings</a></li><li><a href="#schemes">Strømstøtte and Norgespris</a></li><li><a href="#sources">Sources and data freshness</a></li>
+    </ol>
+
+    <h2 id="zones">Five price zones</h2>
+    <p>Norway is split into five price zones because the grid between them is not strong enough to move power freely at all times. NO1 is the east around Oslo, NO2 the south-west, NO3 the middle, NO4 the north and NO5 the west around Bergen.</p>
+    <p>When the lines have room to spare, neighbouring zones get the same price. When a line is full, the zone with more power than it can send away gets a lower price. NO2 has the cables to Denmark, Germany, the Netherlands and Great Britain, so its price follows the Continent most closely. NO4 has plenty of hydropower, few people and limited lines south, so its price is usually the lowest.
+      The <a href="prices.html#card-coupling">price-match table</a> shows how often each pair of zones had the same price.</p>
+
+    <h2 id="price">How the price is set</h2>
+    <p>Every day around noon, buyers and sellers across most of Europe send their bids for the next day to one common auction. It sets a price for each zone and each quarter of an hour, and decides how much flows between zones. Until 30 September 2025 it worked in whole hours.</p>
+    <p>Most Norwegian power comes from reservoirs, and water used today cannot be used later. A producer therefore offers water at what it expects to earn by keeping it, the <i>water value</i>. That is why the price in a hydro system depends on how much water there is, on expected rain and snow melt, and on prices in the countries it is wired to, and not on the cost of running the turbines.</p>
+
+    <h2 id="units">Units</h2>
+    <p>The auction is held in euros per megawatt-hour. Norwegians usually think in øre per kilowatt-hour. The switch at the top of the page changes between them, using Norges Bank's rate for the day. 100 €/MWh is about 107 øre/kWh at a rate of 10.7 kroner per euro. Prices exclude VAT everywhere except on the Households page, where you can choose.</p>
+    <p>Days are Norwegian calendar days. Daily figures are averages of hours, and hours are averages of quarters.</p>
+
+    <h2 id="balance">Hydrological balance</h2>
+    <p>The hydrological balance says how much more or less water is available than normal for the time of year, counted as the electricity it could make. It has two parts: how far the reservoirs are from normal, and how far the water on its way is from normal (snow, soil moisture and groundwater).</p>
+    <p>The regulator NVE works it out every week, with the average of the last 20 years as normal. NVE publishes it in its weekly report, so this dashboard reads the tables in the report. A report is only used if the parts add up to the total in every zone. NVE sometimes revises older figures; those changes are not picked up here.</p>
+    <p>The reservoir charts use NVE's reservoir statistics. Their comparison is the <i>median</i> of the previous 20 years, so it differs slightly from the reservoir part of the balance.</p>
+
+    <h2 id="battery">Battery earnings</h2>
+    <p>The figures answer one question: if a battery had known the next day's prices exactly and followed the best plan, what would it have earned? The standard case is 1 MW for 2 hours, 88% round-trip efficiency and at most two cycles a day, the same as on the GB dashboard. Costs, grid tariffs and wear are not included, and neither is income from reserve markets.</p>
+    <p>What matters is how much prices move within the day, not how high they are. That is why a zone can have high prices and a poor battery case, or the reverse.</p>
+
+    <h2 id="schemes">Strømstøtte and Norgespris</h2>
+    <p>Norwegian households can get help with the power price in one of two ways:</p>
+    <ul>
+      <li><b>Strømstøtte</b> is automatic. The state pays 90% of the spot price above a threshold, hour by hour. The threshold before VAT is 77 øre/kWh in 2026 and 79 in 2027.</li>
+      <li><b>Norgespris</b> has to be ordered, and lasts for the calendar year. It gives a fixed price instead of the spot price: 40 øre/kWh before VAT from October 2025 to the end of 2026, and 45 in 2027.</li>
+    </ul>
+    <p>A home can have one or the other, for up to 5,000 kWh a month. With 25% VAT the 2027 figures are 98.75 and 56.25 øre. Households in Nordland, Troms and Finnmark pay no VAT on electricity.</p>
+    <p>Someone on Norgespris pays the same at every hour, so has no reason to move use away from expensive hours except the grid tariff. The Households page compares how the two groups use power. They chose their scheme themselves, so differences between them are not proof of what the scheme does.</p>
+
+    <h2 id="sources">Sources and data freshness</h2>
+    <p>Updated about every half hour. All sources are public. The code is on <a href="https://github.com/amun0905/no-power-dash">GitHub</a>.</p>
+  </article>
+  <div class="scroll" id="t-status"></div>
+  <article class="prose"><h3>Good to know</h3>
+    <ul>
+      <li>The British price is the N2EX hourly auction in pounds, converted with the day's rates. It starts in September 2021.</li>
+      <li>Statnett's live figures are preliminary. Elhub's metered figures arrive one to three days later and are revised for some weeks.</li>
+      <li>Elhub withholds counts for very small groups; those points are left out.</li>
+      <li>Germany publishes two day-ahead auctions; the common European one is used.</li>
+    </ul>
+  </article>
+</main>
+<footer id="footer"></footer>
+
+<script>
+(() => {
+  const N = ND, t = (s) => s ? N.fmtDT.format(new Date(s)) : "–", y = (s) => s ? new Date(s).getUTCFullYear() : "–";
+  N.boot("guide.html", ["status"], (s) => {
+    document.getElementById("t-status").innerHTML = `<table><thead><tr><th>Data</th><th style="text-align:left">Source</th><th>From</th><th>Newest</th><th>Status</th></tr></thead><tbody>${s.datasets.map((d) =>
+      `<tr><td class="wrap">${N.esc(d.description)}</td><td class="wrap"><a href="${d.url}" target="_blank" rel="noopener">${N.esc(d.source)}</a></td><td>${y(d.from)}</td><td>${t(d.latest)}</td><td><span class="pill ${d.stale ? "stale" : "ok"}">${d.stale ? "late" : "up to date"}</span></td></tr>`).join("")}</tbody></table>`;
+  }, { units: false });
+})();
+</script>
+</body>
+</html>

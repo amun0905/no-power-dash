@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Norwegian Power Market · Battery</title>
+<meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
+<link rel="icon" href="data:,">
+<script src="config.js?v=20261230"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="common.js?v=20261230"></script>
+<link rel="stylesheet" href="style.css?v=20261230">
+</head>
+<body>
+<div class="banner" id="banner" role="alert"></div>
+<header>
+  <span class="meta" id="meta">Loading…</span>
+  <span class="spacer"></span>
+</header>
+
+<main>
+  <section class="kpis five" id="kpis" aria-label="Average earnings per zone"></section>
+  <section class="grid">
+    <article class="card span-12" id="card-settings" aria-label="Battery parameters">
+      <div class="settings">
+        <h2>Battery parameters</h2>
+        <label>Duration <select id="set-d"></select></label>
+        <span class="fld"><label for="set-e">Round-trip efficiency</label><input type="range" id="set-e" min="50" max="100" step="1"><input type="number" id="set-en" min="50" max="100" step="1" aria-label="Round-trip efficiency, per cent">%</span>
+        <span class="fld">Most cycles a day <div class="seg" role="group" aria-label="Most cycles a day" id="set-c"><button data-v="1" aria-pressed="false">1</button><button data-v="2" aria-pressed="true">2</button><button data-v="3" aria-pressed="false">3</button><button data-v="0" aria-pressed="false">No limit</button></div></span>
+        <button class="btn" id="set-reset">Reset</button>
+      </div>
+      <p class="note" id="set-note" aria-live="polite"></p>
+    </article>
+    <article class="card span-12" id="card-rev">
+      <div class="card-head"><h2>What could a battery earn on day-ahead prices?</h2><span class="unit"><span data-u="M">kr</span> per MW per day, <span data-spec></span>, before costs</span>
+        <div class="controls"><div class="seg" role="group" aria-label="Smoothing" id="smooth"><button data-v="1" aria-pressed="false">Daily</button><button data-v="7" aria-pressed="false">7-day avg</button><button data-v="30" aria-pressed="true">30-day avg</button></div><div class="seg" role="group" aria-label="Range" id="range"><button data-v="90" aria-pressed="false">90d</button><button data-v="365" aria-pressed="true">1y</button><button data-v="1095" aria-pressed="false">3y</button><button data-v="all" aria-pressed="false">All</button></div><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="split"><div><h3>Over time</h3><div class="chart tall" id="c-rev"></div></div><div><h3 id="avg-title">Average over the range</h3><div class="chart tall" id="c-avg"></div></div></div>
+      <div class="table-wrap"></div>
+      <p class="note">Buying in cheap hours and selling in dear ones, knowing the day's prices in advance. An upper bound, not a forecast.</p>
+      <details class="method"><summary>How this is calculated</summary><p>For each Norwegian day the calculation finds the best possible hour-by-hour schedule on that day's prices: in each hour the battery charges 1 MWh, discharges 1 MWh from store, or rests.
+ It starts and ends the day empty, never holds more than its capacity, and stays within the cycle limit. Losses are taken when it discharges. The method is the same as on the <a href="https://amun0905.github.io/gb-power-dash/flexibility.html">GB dashboard</a>, so the two can be compared.</p>
+ <p>Hourly averages of the 15-minute prices are used throughout, so that days before and after October 2025 are comparable; the effect of trading each quarter is shown further down.
+ Grid tariffs, consumption tax, trading fees and battery wear are not included. Grid tariffs matter in Norway and would remove many of the thinner trades.</p>
+ <p>Reserve markets (FFR, FCR, aFRR, mFRR) are not included, so a real battery that also sells reserves could earn more than this.</p></details>
+      <p class="src">Source: ENTSO-E, NESO, Norges Bank; own calculation</p>
+    </article>
+    <article class="card span-7" id="card-sched">
+      <div class="card-head"><h2 id="card-sched-title">When would the battery trade?</h2><span class="unit"><span data-u="P">øre/kWh</span>, hourly</span>
+        <div class="controls"><select id="z-sel" aria-label="Zone"></select><div class="daynav" role="group" aria-label="Day"><button class="btn" id="d-prev" aria-label="Previous day">‹</button><input type="date" id="d-pick" aria-label="Choose a day"><button class="btn" id="d-next" aria-label="Next day">›</button></div><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-sched"></div>
+      <div class="table-wrap"></div>
+      <p class="note">The schedule behind the figure above.</p>
+    </article>
+    <article class="card span-5" id="card-day">
+      <div class="card-head"><h2>What it makes that day</h2><span class="unit">per MW</span></div>
+      <div id="day-facts"></div>
+      <p class="note" id="day-text"></p>
+    </article>
+    <article class="card span-6" id="card-q">
+      <div class="card-head"><h2>Extra value from trading every quarter</h2><span class="unit"><span data-u="M">kr</span> per MW per day, monthly average</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-q"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Day-ahead prices have been set for each 15 minutes since 1 October 2025. This is what the standard 2-hour battery gains by following them instead of hourly averages.</p>
+      <p class="src">Source: ENTSO-E; own calculation</p>
+    </article>
+    <article class="card span-6" id="card-year">
+      <div class="card-head"><h2>Year by year</h2><span class="unit"><span data-u="M">kr</span> per MW, whole year</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="scroll chart" style="height:auto" id="t-year"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Average day × 365, so that a part-year can be compared with full years. Standard 2-hour battery.</p>
+    </article>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<script>
+(() => {
+  const N = ND, { ZONES, NAMES, css, color, num, mv, uM, money, mean, dms, pv, uP, dP } = N, q = new URLSearchParams(location.search);
+  const DEF = { d: 2, e: 88, c: 2 }, SET = { ...DEF };
+  if ([1, 2, 3, 4, 6, 8].includes(+q.get("duration"))) SET.d = +q.get("duration");
+  if (+q.get("efficiency") >= 50 && +q.get("efficiency") <= 100) SET.e = +q.get("efficiency");
+  if (["0", "1", "2", "3"].includes(q.get("cycles"))) SET.c = +q.get("cycles");
+  const isDef = () => SET.d === DEF.d && SET.e === DEF.e && SET.c === DEF.c;
+  let B = null, RANGE = "365", SMOOTH = 30, Z = ZONES.includes(q.get("zone")) ? q.get("zone") : "NO2", DAY = q.get("day"), ready = false, SERIES = null, job = 0;
+  const H = {}, hourly = async (z) => H[z] || (H[z] = await N.load("hourly/" + z));
+
+  // Same method as src/nodash/battery.py: exact, by dynamic programming over (MWh stored, MWh discharged so far).
+  function optimise(prices, D, eff, maxC) {
+    const n = prices.length, half = Math.floor(n / 2), O = Math.min(maxC ? D * maxC : half, half), W = O + 1, M = (D + 1) * W;
+    let best = new Float64Array(M).fill(-Infinity); best[0] = 0; const act = new Uint8Array(n * M);
+    for (let h = 0; h < n; h++) {
+      const p = prices[h]; if (p == null) continue; const nxt = best.slice();
+      for (let s = 0; s <= D; s++) for (let o = 0; o <= O; o++) {
+        const v = best[s * W + o]; if (v === -Infinity) continue;
+        if (s < D) { const k = (s + 1) * W + o; if (v - p > nxt[k]) { nxt[k] = v - p; act[h * M + k] = 1; } }
+        if (s > 0 && o < O) { const k = (s - 1) * W + o + 1; if (v + eff * p > nxt[k]) { nxt[k] = v + eff * p; act[h * M + k] = 2; } }
+      }
+      best = nxt;
+    }
+    let top = -Infinity; for (let o = 0; o <= O; o++) top = Math.max(top, best[o]);
+    let o = 0; while (best[o] < top - 1e-9) o++;             // equal earnings: the one with less cycling
+    let s = 0; const plan = new Array(n);
+    for (let h = n - 1; h >= 0; h--) { const a = act[h * M + s * W + o]; plan[h] = a; if (a === 1) s--; else if (a === 2) { s++; o--; } }
+    return [top, plan];
+  }
+  const spec = () => `1 MW / ${SET.d} MWh battery${isDef() ? "" : `, ${SET.e}% efficient`}`;
+
+  async function compute() {       // earnings per zone and day in EUR: ready-made for the standard battery, otherwise worked out here
+    if (isDef()) return { days: B.days, fx: B.fx, z: B.hourly };
+    const out = {}; let days = null, fx = null;
+    for (const z of ZONES) { const h = await hourly(z); if (!days) { days = h.days; fx = h.fx; }
+      const by = Object.fromEntries(h.days.map((d, i) => [d, optimise(h.prices[i], SET.d, SET.e / 100, SET.c)[0]])); out[z] = days.map((d) => by[d] ?? null); }
+    return { days, fx, z: out };
+  }
+  const conv = (z) => SERIES.z[z].map((v, i) => mv(v, SERIES.fx[i]));
+  const i0 = () => RANGE === "all" ? 0 : Math.max(0, SERIES.days.length - +RANGE);
+
+  function kpis() {
+    document.getElementById("kpis").innerHTML = ZONES.map((z) => { const v = conv(z), a = mean(v.slice(-30)), y = mean(v.slice(-365));
+      return N.kpi(`${NAMES[z]}, last 30 days`, num(a, 0), `${uM()}/MW/day`, `12-month average ${money(y)}`, color(z)); }).join("");
+  }
+  function revenue() {
+    const k = i0(), T = SERIES.days.slice(k).map(dms), o = N.base({ x: RANGE === "90" ? "day" : "month" }), data = Object.fromEntries(ZONES.map((z) => [z, N.rolling(conv(z), SMOOTH).slice(k)]));
+    o.series = ZONES.map((z) => N.line(NAMES[z], N.pairs(T, data[z]), color(z)));
+    o.tooltip.formatter = N.tip((x) => N.fmtDayY.format(x) + (SMOOTH > 1 ? ` (${SMOOTH}-day avg)` : ""), (v) => money(v));
+    N.chart("c-rev").setOption(o);
+    const zs = Object.keys(SERIES.z), rows = zs.map((z) => ({ name: NAMES[z], v: mean(conv(z).slice(k)), color: z.startsWith("NO") ? color(z) : css("--ref") })).sort((a, b) => b.v - a.v);
+    N.hbar("c-avg", rows, (v) => money(v), { left: 112, tip: (r) => `${money(r.v)} per MW per day<br>≈ ${money(r.v * 365 / 1000)} thousand per MW per year`.replace(" kr thousand", " thousand kr") });
+    document.getElementById("avg-title").textContent = `Average, ${N.dayY(SERIES.days[k])} – ${N.dayY(SERIES.days[SERIES.days.length - 1])}`;
+    N.setTable("card-rev", ["Day", ...ZONES.map((z) => NAMES[z])], T.map((x, i) => [N.fmtDayY.format(x), ...ZONES.map((z) => num(data[z][i], 0))]).reverse());
+  }
+  async function schedule() {
+    const h = await hourly(Z); if (!DAY || !h.days.includes(DAY)) DAY = h.days[h.days.length - 1];
+    const i = h.days.indexOf(DAY), p = h.prices[i], fx = h.fx[i], [eur, plan] = optimise(p, SET.d, SET.e / 100, SET.c), n = p.length;
+    const lab = p.map((_, j) => String(n === 23 && j > 1 ? j + 1 : n === 25 && j > 2 ? j - 1 : j).padStart(2, "0") + ":00"), A = [["Rest", "--ref"], ["Charge (buy)", "--s1"], ["Discharge (sell)", "--s2"]];
+    const o = N.base(); o.xAxis = N.cat(lab.map((l, j) => j + "|" + l), (v) => v.split("|")[1]);
+    o.series = [1, 2, 0].map((a) => N.bar(A[a][0], p.map((v, j) => plan[j] === a ? pv(v, fx) : null), css(A[a][1]), "x", { barCategoryGap: "18%", barMaxWidth: 40, itemStyle: { color: css(A[a][1]), opacity: a ? 1 : .45, borderRadius: [3, 3, 0, 0] } }));
+    o.tooltip.formatter = N.tip((x) => `${N.dayY(DAY)}, ${x.split("|")[1]}`, (v) => `${num(v, dP())} ${uP()}`);
+    N.chart("c-sched").setOption(o);
+    document.getElementById("card-sched-title").textContent = `When would the battery trade in ${Z}?`;
+    const buy = plan.reduce((s, a, j) => a === 1 ? s + p[j] : s, 0), nb = plan.filter((a) => a === 1).length, sell = plan.reduce((s, a, j) => a === 2 ? s + p[j] * SET.e / 100 : s, 0);
+    document.getElementById("day-facts").innerHTML = `<table class="facts"><tbody><tr><td>Buys ${nb} MWh</td><td>${money(-mv(buy, fx))}</td></tr><tr><td>Sells ${num(nb * SET.e / 100, 2)} MWh after losses</td><td>${money(mv(sell, fx))}</td></tr><tr class="total"><td>Left over</td><td>${money(mv(eur, fx))}</td></tr></tbody></table>`;
+    const v = p.filter((x) => x != null), nok = (x) => `${num(pv(x, fx), dP())} ${uP()}`;
+    document.getElementById("day-text").textContent = nb ? `${num(nb / SET.d, 1)} full cycle${nb === SET.d ? "" : "s"} on ${N.dayY(DAY)}. Prices ran from ${nok(Math.min(...v))} to ${nok(Math.max(...v))}. A round trip loses ${100 - SET.e}% of the energy, so the selling price has to be at least ${num((100 / SET.e - 1) * 100, 0)}% above the buying price to break even.`
+      : `Prices ran from ${nok(Math.min(...v))} to ${nok(Math.max(...v))} on ${N.dayY(DAY)}, too flat to cover the ${100 - SET.e}% lost in a round trip, so the battery stays idle.`;
+    const pick = document.getElementById("d-pick"); pick.value = DAY; pick.min = h.days[0]; pick.max = h.days[h.days.length - 1];
+    document.getElementById("d-prev").disabled = i <= 0; document.getElementById("d-next").disabled = i >= h.days.length - 1;
+    N.setTable("card-sched", ["Hour", uP(), "Action"], p.map((x, j) => [lab[j], num(pv(x, fx), dP()), A[plan[j]][0]]));
+  }
+  function quarters() {
+    const Q = B.quarterly, idx = Object.fromEntries(B.days.map((d, i) => [d, i])), ms = [...new Set(Q.days.map((d) => d.slice(0, 7)))].sort();
+    const gain = (z, m) => mean(Q.days.map((d, i) => { const j = idx[d], a = Q.zones[z][i], b = j == null ? null : B.hourly[z][j]; return d.startsWith(m) && a != null && b != null ? mv(a - b, B.fx[j]) : null; }));
+    const o = N.base(); o.xAxis = N.cat(ms, (m) => N.monthY(m)); const v = Object.fromEntries(ZONES.map((z) => [z, ms.map((m) => gain(z, m))]));
+    o.series = ZONES.map((z) => N.bar(NAMES[z], v[z], color(z), undefined, { barGap: "10%", barCategoryGap: "26%" }));
+    o.tooltip.formatter = N.tip((m) => N.monthY(m), (x) => money(x), { keep: true });
+    N.chart("c-q").setOption(o); N.setTable("card-q", ["Month", ...ZONES], ms.map((m, i) => [N.monthY(m), ...ZONES.map((z) => num(v[z][i], 0))]).reverse());
+  }
+  function years() {
+    const ys = [...new Set(B.days.map((d) => d.slice(0, 4)))].filter((y) => B.days.filter((d) => d.startsWith(y)).length > 60), zs = [...ZONES, "SE3", "DK1", "DE_LU", "GB"].filter((z) => B.hourly[z]);
+    const v = zs.map((z) => ys.map((y) => { const a = mean(B.days.map((d, i) => d.startsWith(y) ? mv(B.hourly[z][i], B.fx[i]) : null)); return a == null ? null : a * 365; })), hi = Math.max(...v.flat().filter((x) => x != null));
+    document.getElementById("t-year").innerHTML = `<table class="heat"><thead><tr><th></th>${ys.map((y) => `<th>${y}</th>`).join("")}</tr></thead><tbody>${zs.map((z, a) => `<tr><th style="white-space:nowrap">${NAMES[z]}</th>${v[a].map((x) => { if (x == null) return "<td>–</td>"; const c = N.seq(x / hi); return `<td style="background:${c.bg};color:${c.fg}">${num(x / 1000, 0)}k</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+    N.setTable("card-year", ["Zone", ...ys], zs.map((z, a) => [NAMES[z], ...v[a].map((x) => num(x, 0))]));
+  }
+  function settings() {
+    document.getElementById("set-d").value = SET.d; document.getElementById("set-e").value = SET.e; if (document.activeElement.id !== "set-en") document.getElementById("set-en").value = SET.e;
+    document.querySelectorAll("#set-c button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.v === SET.c)));
+    document.getElementById("set-reset").disabled = isDef(); document.querySelectorAll("[data-spec]").forEach((e) => { e.textContent = spec(); });
+    document.getElementById("set-note").textContent = isDef() ? "" : "Worked out in your browser from hourly prices since January 2024, for the Norwegian zones. The settings are kept in the page address, so you can share them.";
+  }
+  async function redraw() {
+    const me = ++job; settings(); const s = await compute(); if (me !== job) return;
+    SERIES = s; kpis(); revenue(); await schedule();
+  }
+  let timer = 0;
+  function change(k, v) {
+    SET[k] = v; settings(); clearTimeout(timer);
+    timer = setTimeout(() => { const u = new URL(location.href); [["d", "duration"], ["e", "efficiency"], ["c", "cycles"]].forEach(([a, n]) => SET[a] === DEF[a] ? u.searchParams.delete(n) : u.searchParams.set(n, SET[a])); history.replaceState(null, "", u); redraw(); }, 120);
+  }
+  function setup() {
+    ready = true; const $ = (i) => document.getElementById(i);
+    N.select("set-d", [1, 2, 3, 4, 6, 8].map((h) => [h, h === 1 ? "1 hour" : h + " hours"]), SET.d, (v) => change("d", +v));
+    $("set-e").addEventListener("input", (e) => change("e", +e.target.value));
+    $("set-en").addEventListener("change", (e) => { const v = Math.round(+e.target.value); if (v >= 50 && v <= 100) change("e", v); else e.target.value = SET.e; });
+    N.seg("set-c", (v) => change("c", +v)); $("set-reset").addEventListener("click", () => { Object.assign(SET, DEF); change("d", DEF.d); });
+    N.seg("range", (v) => { RANGE = v; revenue(); }); N.seg("smooth", (v) => { SMOOTH = +v; revenue(); });
+    N.select("z-sel", ZONES.map((z) => [z, NAMES[z]]), Z, (v) => { Z = v; schedule(); });
+    const go = (n) => { const d = H[Z].days, i = d.indexOf(DAY) + n; if (d[i]) { DAY = d[i]; schedule(); } };
+    $("d-prev").addEventListener("click", () => go(-1)); $("d-next").addEventListener("click", () => go(1)); $("d-pick").addEventListener("change", (e) => { if (H[Z].days.includes(e.target.value)) { DAY = e.target.value; schedule(); } });
+  }
+  N.boot("battery.html", ["battery"], (b) => { B = b; if (!ready) setup(); quarters(); years(); redraw().catch((e) => console.error(e)); }, { money: true });
+})();
+</script>
+</body>
+</html>

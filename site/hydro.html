@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Norwegian Power Market · Hydro</title>
+<meta name="description" content="Open dashboard for the Norwegian power market: zone prices, battery arbitrage, hydrological balance and Norgespris.">
+<link rel="icon" href="data:,">
+<script src="config.js?v=20261230"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="common.js?v=20261230"></script>
+<link rel="stylesheet" href="style.css?v=20261230">
+</head>
+<body>
+<div class="banner" id="banner" role="alert"></div>
+<header>
+  <span class="meta" id="meta">Loading…</span>
+  <span class="spacer"></span>
+</header>
+
+<main>
+  <section class="kpis" id="kpis" aria-label="Water situation"></section>
+  <section class="grid">
+    <article class="card span-8" id="card-bal">
+      <div class="card-head"><h2 id="card-bal-title">Hydrological balance</h2><span class="unit">TWh compared with normal</span>
+        <div class="controls"><select id="z" aria-label="Area"></select><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-bal"></div>
+      <div class="table-wrap"></div>
+      <p class="note">How much more or less water there is than normal for the week, counted as electricity. Bars split it into reservoirs and what is still on its way (snow, soil and groundwater). Normal is the average of the last 20 years. A few weeks have no report, for example at Christmas and Easter.</p>
+      <p class="src">Source: NVE, <a href="https://www.nve.no/nytt-fra-nve/rapporter-kraftsituasjonen/" target="_blank" rel="noopener">Kraftsituasjonen</a> (weekly report)</p>
+    </article>
+    <article class="card span-4" id="card-balz">
+      <div class="card-head"><h2 id="card-balz-title">Balance by zone</h2><span class="unit">TWh compared with normal</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-balz"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Latest report.</p>
+      <p class="src">Source: NVE</p>
+    </article>
+    <article class="card span-8" id="card-res">
+      <div class="card-head"><h2 id="card-res-title">Reservoir filling</h2><span class="unit">% of capacity</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-res"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Shaded band: lowest to highest of the previous 20 years for the same week. Dashed: their median.</p>
+      <p class="src">Source: NVE</p>
+    </article>
+    <article class="card span-4" id="card-resz">
+      <div class="card-head"><h2 id="card-resz-title">Filling by zone</h2><span class="unit">% of capacity</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-resz"></div>
+      <div class="table-wrap"></div>
+      <p class="note">The black mark is the 20-year median for the same week.</p>
+      <p class="src">Source: NVE</p>
+    </article>
+    <article class="card span-6" id="card-wet">
+      <div class="card-head"><h2>Rain, snow and inflow</h2><span class="unit">% of normal for the week</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-wet"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Precipitation is counted as energy in the power stations' catchments. 100 is a normal week.</p>
+      <p class="src">Source: NVE</p>
+    </article>
+    <article class="card span-6" id="card-flow">
+      <div class="card-head"><h2>Where the water went</h2><span class="unit">TWh per week</span>
+        <div class="controls"><div class="seg" role="group" aria-label="Range" id="w-range"><button data-v="52" aria-pressed="false">1y</button><button data-v="104" aria-pressed="true">2y</button><button data-v="260" aria-pressed="false">5y</button></div><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart mid" id="c-flow"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Inflow here is hydropower output plus the change in reservoirs. Where output is higher than inflow, reservoirs are being drawn down.</p>
+      <p class="src">Source: Elhub (output), NVE (reservoirs); own calculation</p>
+    </article>
+    <article class="card span-12" id="card-sc">
+      <div class="card-head"><h2>Do full reservoirs mean cheap power?</h2><span class="unit"><span data-u="P">øre/kWh</span>, weekly average price against reservoir filling</span>
+        <div class="controls"><span class="tools"><button data-toggle-table>Table</button></span></div></div>
+      <div class="chart" id="c-sc"></div>
+      <div class="table-wrap"></div>
+      <p class="note">Each dot is a week. Left of zero: less water in the reservoirs than the 20-year median for that week. For Norway as a whole the price is the plain average of the five zones.</p>
+      <p class="src">Source: NVE, ENTSO-E</p>
+    </article>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<script>
+(() => {
+  const N = ND, { ZONES, NAMES, css, color, num, signed, dms, dayY, pv, uP, dP } = N, ALL = ["NO", ...ZONES];
+  let D = null, Z = ALL.includes(new URLSearchParams(location.search).get("zone")) ? new URLSearchParams(location.search).get("zone") : "NO", W = 104, ready = false;
+  const last = (a) => a[a.length - 1];
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function kpis() {
+    const b = D.balance[Z], r = D.zones[Z], k = [];
+    if (b) k.push(N.kpi("Hydrological balance", signed(last(b.balance)), "TWh", `week ending ${dayY(last(b.t))}`), N.kpi("Snow, soil and groundwater", signed(last(b.snowSoilDev)), "TWh", "compared with normal"));
+    k.push(N.kpi("Reservoirs", num(r.fill), "%", `week ${r.week}; median ${num(r.median)}%`), N.kpi("Water in store", num(r.stored), "TWh", `of ${num(r.capacity)}; ${signed(r.devTWh)} against median`));
+    if (b) k.push(N.kpi("Inflow so far this year", num(last(b.ytdInflow), 0), "TWh", `${signed(last(b.ytdInflowDev))} against normal`), N.kpi("Precipitation so far this year", num(last(b.ytdPrecip), 0), "TWh", `${signed(last(b.ytdPrecipDev))} against normal`));
+    document.getElementById("kpis").innerHTML = k.join("");
+  }
+  function balance() {
+    const b = D.balance[Z]; if (!b) return; const o = N.base(); o.xAxis = N.cat(b.t, (d) => N.monthY(d));
+    o.series = [N.bar("Reservoirs", b.reservoirDev, css("--s1"), "x"), N.bar("Snow, soil and groundwater", b.snowSoilDev, css("--s3"), "x"), N.line("Balance", b.balance, css("--text-primary"))];
+    o.tooltip.formatter = N.tip((d) => `Week ending ${dayY(d)}`, (v) => `${signed(v)} TWh`, { keep: true });
+    N.chart("c-bal").setOption(o); document.getElementById("card-bal-title").textContent = `Hydrological balance, ${NAMES[Z]}`;
+    N.setTable("card-bal", ["Week ending", "Balance", "Reservoirs", "Snow, soil, groundwater"], b.t.map((d, i) => [dayY(d), signed(b.balance[i]), signed(b.reservoirDev[i]), signed(b.snowSoilDev[i])]).reverse());
+    const zs = ZONES.filter((z) => D.balance[z]), rows = zs.map((z) => ({ name: NAMES[z], v: last(D.balance[z].balance), color: color(z) }));
+    N.hbar("c-balz", rows, (v) => signed(v), { left: 104 }); N.setTable("card-balz", ["Zone", "TWh"], rows.map((r) => [r.name, signed(r.v)]));
+    document.getElementById("card-balz-title").textContent = `Balance by zone, ${dayY(last(D.balance[zs[0]].t))}`;
+  }
+  function reservoirs() {
+    const r = D.zones[Z], wk = Array.from({ length: 52 }, (_, i) => i + 1), y = D.year, cut = (a) => a.slice(0, 52), o = N.base();
+    const wkMonth = (w) => MON[new Date(Date.UTC(2026, 0, 1 + (w - 1) * 7)).getUTCMonth()];
+    o.xAxis = N.cat(wk, (w) => wkMonth(+w), { interval: (i) => i === 0 || wkMonth(i + 1) !== wkMonth(i) }); o.xAxis.boundaryGap = false; o.yAxis.min = 0; o.yAxis.max = 100;
+    const band = `Range ${y - 20}–${y - 1}`, prev = r.years[y - 1], older = Object.keys(r.years).filter((k) => +k < y - 1).slice(-2);
+    o.legend.data = [String(y), String(y - 1), ...older.slice().reverse(), "Median", band];
+    o.series = [{ name: "_lo", type: "line", stack: "b", data: cut(r.min), showSymbol: false, lineStyle: { width: 0 }, silent: true, tooltip: { show: false } },
+      { name: band, type: "line", stack: "b", data: cut(r.max.map((v, i) => v == null || r.min[i] == null ? null : v - r.min[i])), showSymbol: false, lineStyle: { width: 0 }, areaStyle: { color: css("--band") }, itemStyle: { color: css("--band") }, silent: true },
+      N.line("Median", cut(r.med), css("--ref"), { lineStyle: { type: "dashed", width: 1.5 } }),
+      ...older.map((k, i) => N.line(k, cut(r.years[k]), css(i ? "--s3" : "--s4"), { lineStyle: { width: 1.3 } })),
+      ...(prev ? [N.line(String(y - 1), cut(prev), css("--s2"))] : []), N.line(String(y), cut(r.years[y]), css("--s1"), { lineStyle: { width: 3 } })];
+    o.tooltip.formatter = (ps) => { const i = ps[0].dataIndex; return `<div style="min-width:170px"><div style="margin-bottom:4px;color:${css("--text-secondary")}">Week ${i + 1}</div>` +
+      ps.filter((p) => !["_lo", band].includes(p.seriesName) && p.value != null).reverse().map((p) => N.row(p.marker, p.seriesName, num(p.value) + "%")).join("") + N.row("", "Lowest – highest", `${num(r.min[i], 0)}–${num(r.max[i], 0)}%`) + "</div>"; };
+    N.chart("c-res").setOption(o); document.getElementById("card-res-title").textContent = `Reservoir filling, ${NAMES[Z]}`;
+    const ys = Object.keys(r.years).sort().reverse(); N.setTable("card-res", ["Week", ...ys, "Median", "Lowest", "Highest"], wk.map((w, i) => [String(w), ...ys.map((k) => num(r.years[k][i])), num(r.med[i]), num(r.min[i]), num(r.max[i])]));
+    const p = N.base({ legend: false }); p.grid = { left: 128, right: 14, top: 6, bottom: 24 }; p.xAxis = { type: "value", min: 0, max: 100, axisLabel: { color: css("--text-muted"), fontSize: 11 }, splitLine: { lineStyle: { color: css("--grid") } } };
+    p.yAxis = { type: "category", inverse: true, data: ALL.map((z) => `${NAMES[z]}  {v|${num(D.zones[z].fill, 0)}}`), axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: css("--text-primary"), fontSize: 12, rich: { v: { fontWeight: 650, fontSize: 12, color: css("--text-primary") } } } };
+    p.tooltip = { ...N.tipBox(), trigger: "item", formatter: (e) => { const q = D.zones[ALL[e.dataIndex]]; return `<b>${NAMES[ALL[e.dataIndex]]}</b><br>${num(q.fill)}% full, median ${num(q.median)}%<br>${num(q.stored)} of ${num(q.capacity)} TWh`; } };
+    p.series = [{ type: "bar", barWidth: "55%", data: ALL.map((z) => ({ value: D.zones[z].fill, itemStyle: { color: z === "NO" ? css("--ref") : color(z), borderRadius: [0, 4, 4, 0] } })) },
+      { type: "scatter", symbol: "rect", symbolSize: [3, 24], data: ALL.map((z) => D.zones[z].median), itemStyle: { color: css("--text-primary") }, z: 5 }];
+    N.chart("c-resz").setOption(p); document.getElementById("card-resz-title").textContent = `Filling by zone, week ${r.week}`;
+    N.setTable("card-resz", ["Area", "Filling %", "Median %", "TWh", "TWh vs median"], ALL.map((z) => { const q = D.zones[z]; return [NAMES[z], num(q.fill), num(q.median), num(q.stored), signed(q.devTWh)]; }));
+  }
+  function wet() {
+    const b = D.balance[Z]; if (!b) return; const k = Math.max(0, b.t.length - 60), o = N.base(); o.xAxis = N.cat(b.t.slice(k), (d) => N.fmtDay.format(dms(d)));
+    o.series = [N.bar("Precipitation", b.precipPct.slice(k), css("--s1")), N.line("Inflow", b.inflowPct.slice(k), css("--s2"), { markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: css("--text-muted"), type: "dashed" }, data: [{ yAxis: 100 }] } })];
+    o.tooltip.formatter = N.tip((d) => `Week ending ${dayY(d)}`, (v) => num(v, 0) + "%", { keep: true, extra: (i) => N.row("", "Precipitation", num(b.precip[k + i]) + " TWh") + N.row("", "Inflow", num(b.inflow[k + i]) + " TWh") });
+    N.chart("c-wet").setOption(o);
+    N.setTable("card-wet", ["Week ending", "Precipitation, TWh", "% of normal", "Inflow, TWh", "% of normal"], b.t.map((d, i) => [dayY(d), num(b.precip[i]), num(b.precipPct[i], 0), num(b.inflow[i]), num(b.inflowPct[i], 0)]).reverse());
+  }
+  function flow() {
+    const w = D.weekly[Z]; if (!w) return; const k = Math.max(0, w.t.length - W), T = w.t.slice(k).map(dms), o = N.base({ x: "month" });
+    o.series = [N.line("Inflow", N.pairs(T, w.inflow.slice(k)), css("--s3"), { areaStyle: { color: css("--s3"), opacity: .18 } }), N.line("Hydropower output", N.pairs(T, w.hydro.slice(k)), css("--s1"))];
+    o.tooltip.formatter = N.tip((x) => `Week ending ${N.fmtDayY.format(x)}`, (v) => `${num(v, 2)} TWh`, { keep: true });
+    N.chart("c-flow").setOption(o); N.setTable("card-flow", ["Week ending", "Inflow, TWh", "Output, TWh"], w.t.map((d, i) => [dayY(d), num(w.inflow[i], 2), num(w.hydro[i], 2)]).reverse());
+  }
+  function scatter() {
+    const w = Z === "NO" ? D.weekly.NO1 && { t: D.weekly.NO1.t, price: D.weekly.NO1.t.map((_, i) => N.mean(ZONES.map((z) => D.weekly[z].price[i]))) } : D.weekly[Z]; if (!w || !w.price) return;
+    const dev = Object.fromEntries(D.zones[Z].series.t.map((d, i) => [d, D.zones[Z].series.dev[i]])), by = {}, rows = [];
+    w.t.forEach((d, i) => { const p = pv(w.price[i], D.weekly.fx[i]), x = dev[d]; if (p == null || x == null) return; (by[d.slice(0, 4)] = by[d.slice(0, 4)] || []).push([x, p, d]); rows.push([dayY(d), signed(x), num(p, dP())]); });
+    const ys = Object.keys(by).sort(), o = N.base(), cur = ys[ys.length - 1];
+    o.xAxis = { type: "value", name: "Filling against median, percentage points", nameLocation: "middle", nameGap: 26, nameTextStyle: { color: css("--text-muted"), fontSize: 11 }, axisLabel: { color: css("--text-muted"), fontSize: 11, formatter: (v) => signed(v, 0) }, axisLine: { show: false }, splitLine: { lineStyle: { color: css("--grid") } } };
+    o.grid.bottom = 44;
+    // three groups are as many as a cloud of dots can carry: this year, last year, and everything before
+    const g = [[cur, by[cur], css("--s1"), .95], [ys[ys.length - 2], by[ys[ys.length - 2]] || [], css("--s2"), .85], [`${ys[0]}–${ys[ys.length - 3] || ys[0]}`, ys.slice(0, -2).flatMap((y) => by[y]), css("--ref"), .38]];
+    o.series = g.filter((x) => x[1].length).reverse().map(([n, d, c, a]) => ({ name: n, type: "scatter", symbolSize: 8, data: d, itemStyle: { color: c, opacity: a, borderColor: css("--surface-1"), borderWidth: 1 } }));
+    o.legend.data = g.filter((x) => x[1].length).map((x) => x[0]);
+    o.tooltip = { ...N.tipBox(), trigger: "item", formatter: (p) => `Week ending ${dayY(p.value[2])}<br><b>${num(p.value[1], dP())} ${uP()}</b>, filling ${signed(p.value[0])} points` };
+    N.chart("c-sc").setOption(o); N.setTable("card-sc", ["Week ending", "Filling vs median", uP()], rows.reverse());
+  }
+  const draw = () => { kpis(); balance(); reservoirs(); wet(); flow(); scatter(); };
+  N.boot("hydro.html", ["hydro"], (d) => { D = d; if (!ready) { ready = true; N.select("z", ALL.map((z) => [z, NAMES[z]]), Z, (v) => { Z = v; draw(); }); N.seg("w-range", (v) => { W = +v; flow(); }); } draw(); });
+})();
+</script>
+</body>
+</html>
