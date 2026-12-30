@@ -1,0 +1,30 @@
+name: probe
+
+# Diagnostics, no writes: fetches a few recent days from every source and prints a sample. Read the log afterwards.
+on:
+  workflow_dispatch:
+    inputs:
+      datasets:
+        description: "Space-separated dataset names (blank = all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ENTSOE_API_TOKEN: ${{ secrets.ENTSOE_API_TOKEN }}
+      IN_DATASETS: ${{ github.event.inputs.datasets }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install .
+      # shellcheck disable=SC2086
+      - run: nodash probe $IN_DATASETS

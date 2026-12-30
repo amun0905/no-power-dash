@@ -1,0 +1,193 @@
+# Dataset registry: one entry per table the pipeline maintains.
+#   source              which client fetches it (src/nodash/sources/)
+#   time_column         UTC timestamp used for monthly files and incremental updates
+#   keys                columns that identify a row (used for de-duplication)
+#   version_column      if two rows share keys, the one with the latest value wins
+#   chunk_days          size of each request window
+#   lookback_days       every update re-fetches this far back, to catch revisions and late data
+#   horizon_days        fetch this far ahead (day-ahead prices)
+#   start               earliest date a full backfill goes back to
+#   max_staleness_hours `status` flags the dataset if its newest row is older than this
+#   options.refresh_hours  skip an update if the last one was more recent than this
+#   options.backfill       single = the source returns everything since the start in one answer; none = live only
+
+datasets:
+
+  # ---------------- prices ----------------
+  da_prices:
+    description: Day-ahead prices for Norway's five zones and the markets around them (ENTSO-E A44), EUR/MWh
+    source: entsoe
+    time_column: startTime
+    keys: [startTime, zone]
+    chunk_days: 31
+    lookback_days: 1
+    horizon_days: 2
+    start: "2020-01-01"
+    max_staleness_hours: 30
+    options:
+      zones: [NO1, NO2, NO3, NO4, NO5, SE1, SE2, SE3, SE4, DK1, DK2, FI, DE_LU, NL]
+    columns: {startTime: datetime, zone: str, price: float, currency: str, resolution_min: int}
+
+  da_gb:
+    description: GB day-ahead auction price (Nord Pool N2EX), GBP/MWh, hourly
+    source: neso
+    time_column: startTime
+    keys: [startTime]
+    chunk_days: 31
+    lookback_days: 3
+    horizon_days: 2
+    start: "2020-01-01"
+    max_staleness_hours: 72
+    options:
+      resource_id: 4f27eea5-7038-4f73-9740-e3e4ad47c26a
+      timezone: UTC              # delivery periods in this file are GMT all year (checked for gb-power-dash)
+      backfill: single
+      refresh_hours: 3
+    columns: {startTime: datetime, price: float}
+
+  fx_nok:
+    description: Norges Bank exchange rates, NOK per 1 EUR and per 1 GBP (business days)
+    source: norges_bank
+    time_column: startTime
+    keys: [startTime, currency]
+    chunk_days: 400
+    lookback_days: 7
+    start: "2019-12-15"
+    max_staleness_hours: 168     # no rates at weekends or over the Easter and Christmas holidays
+    options: {backfill: single, refresh_hours: 3}
+    columns: {startTime: datetime, currency: str, rate: float}
+
+  # ---------------- live system (Statnett) ----------------
+  statnett_system:
+    description: Norwegian production by type and consumption, 15-minute, near real time (MW)
+    source: statnett
+    time_column: startTime
+    keys: [startTime, type]
+    version_column: updated
+    lookback_days: 1
+    start: "2026-01-01"
+    max_staleness_hours: 6
+    options: {kind: production_consumption, bootstrap_days: 14, backfill: none}
+    columns: {startTime: datetime, type: str, mw: float, updated: datetime}
+
+  statnett_flows:
+    description: Physical flow on every corridor that touches a Norwegian zone, 15-minute (MW, positive = outArea to inArea)
+    source: statnett
+    time_column: startTime
+    keys: [startTime, outArea, inArea]
+    version_column: updated
+    lookback_days: 1
+    start: "2026-01-01"
+    max_staleness_hours: 6
+    options: {kind: flows, bootstrap_days: 14, backfill: single}
+    columns: {startTime: datetime, outArea: str, inArea: str, mw: float, updated: datetime}
+
+  # ---------------- metered data (Elhub), one to three days behind ----------------
+  production:
+    description: Metered production per zone and technology, hourly (kWh)
+    source: elhub
+    time_column: startTime
+    keys: [startTime, zone, productionGroup]
+    chunk_days: 31
+    lookback_days: 10
+    start: "2021-01-01"
+    max_staleness_hours: 120
+    options: {dataset: PRODUCTION_PER_GROUP_MBA_HOUR, refresh_hours: 3}
+    columns: {startTime: datetime, zone: str, productionGroup: str, quantityKwh: float}
+
+  consumption:
+    description: Metered consumption per zone and customer group, hourly (kWh)
+    source: elhub
+    time_column: startTime
+    keys: [startTime, zone, consumptionGroup]
+    chunk_days: 31
+    lookback_days: 10
+    start: "2021-01-01"
+    max_staleness_hours: 120
+    options: {dataset: CONSUMPTION_PER_GROUP_MBA_HOUR, refresh_hours: 3}
+    columns: {startTime: datetime, zone: str, consumptionGroup: str, quantityKwh: float, meteringPointCount: float}
+
+  norgespris:
+    description: Homes and cabins with and without Norgespris - meters and hourly consumption by size band
+    source: elhub
+    time_column: startTime
+    keys: [startTime, zone, consumptionGroup, eacTo]
+    chunk_days: 31
+    lookback_days: 10
+    start: "2025-10-01"
+    max_staleness_hours: 120
+    options:
+      dataset: NORGESPRIS_CONSUMPTION_PER_GROUP_EAC_MBA
+      params: {granularity: HOURLY}
+      refresh_hours: 3
+    columns: {startTime: datetime, zone: str, consumptionGroup: str, eacFrom: float, eacTo: float, kwhNorgespris: float,
+              kwhOther: float, kwhTotal: float, metersNorgespris: float, metersOther: float, metersTotal: float}
+
+  cost_comparison:
+    description: Elhub's own monthly comparison - spot, spot with strømstøtte, and Norgespris - for typical homes and a cabin (NOK excl. VAT)
+    source: elhub
+    time_column: startTime
+    keys: [startTime, zone, consumptionGroup, eac]
+    chunk_days: 366
+    lookback_days: 40
+    start: "2025-10-01"
+    max_staleness_hours: 1200    # time is the first day of the month
+    options:
+      dataset: METERING_VALUE_COMPARISON_EAC_PER_MONTH
+      monthly: true
+      backfill: single
+      refresh_hours: 12
+      cases:
+        - {consumptionGroup: household, estimatedAnnualConsumption: 8000}
+        - {consumptionGroup: household, estimatedAnnualConsumption: 16000}
+        - {consumptionGroup: household, estimatedAnnualConsumption: 25000}
+        - {consumptionGroup: cabin, estimatedAnnualConsumption: 5000}
+    columns: {startTime: datetime, zone: str, consumptionGroup: str, eac: float, quantityKwh: float, costSpotPrice: float,
+              costNorwayPrice: float, costSupportPrice: float}
+
+  # ---------------- water (NVE) ----------------
+  reservoirs:
+    description: Weekly reservoir filling per zone and for Norway since 1995
+    source: nve
+    time_column: startTime
+    keys: [startTime, zone]
+    lookback_days: 60
+    start: "1995-01-01"
+    max_staleness_hours: 360     # published on Wednesday for the week that ended on Sunday
+    options: {backfill: single, refresh_hours: 3}
+    columns: {startTime: datetime, zone: str, isoYear: int, isoWeek: int, fill: float, capacityTWh: float, storedTWh: float}
+
+  hydro_balance:
+    description: NVE's weekly hydrological balance, precipitation and inflow per zone (TWh), read from the report Kraftsituasjonen
+    source: nve_reports
+    time_column: startTime
+    keys: [startTime, zone]
+    lookback_days: 15
+    start: "2024-01-01"
+    max_staleness_hours: 700     # no reports for two weeks over Christmas
+    options: {backfill: single, refresh_hours: 6, bootstrap_days: 60}
+    columns: {startTime: datetime, zone: str, balance: float, reservoirDev: float, snowSoilDev: float, precip: float, precipPct: float,
+              inflow: float, inflowPct: float, ytdPrecip: float, ytdPrecipDev: float, ytdInflow: float, ytdInflowDev: float}
+
+  # ---------------- retail (SSB) ----------------
+  ssb_household:
+    description: Average household price, grid rent, taxes and support, quarterly (øre/kWh) - SSB table 09387
+    source: ssb
+    time_column: startTime
+    keys: [startTime, series]
+    lookback_days: 800
+    start: "2012-01-01"
+    max_staleness_hours: 4500    # a quarter is published about two months after it ends
+    options: {table: "09387", backfill: single, refresh_hours: 20, bootstrap_days: 6000}
+    columns: {startTime: datetime, quarter: str, series: str, value: float}
+
+  ssb_contracts:
+    description: Electricity price by contract type and customer group, quarterly (øre/kWh) - SSB table 14491
+    source: ssb
+    time_column: startTime
+    keys: [startTime, series, item]
+    lookback_days: 800
+    start: "2012-01-01"
+    max_staleness_hours: 4500
+    options: {table: "14491", item: Kraftpriser, backfill: single, refresh_hours: 20, bootstrap_days: 6000}
+    columns: {startTime: datetime, quarter: str, series: str, item: str, value: float}
