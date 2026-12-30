@@ -62,6 +62,8 @@ class ElhubClient:
         cur = first
         while cur < last:
             nxt = min(cur + timedelta(days=spec.chunk_days), last)
+            if not o.get("monthly"):                          # "one month" means a calendar month: 28 days from 1 February
+                nxt = min(nxt, (pd.Timestamp(cur) + pd.DateOffset(months=1)).date())
             base = {"dataset": o["dataset"], "startDate": cur.isoformat(), "endDate": nxt.isoformat(), **o.get("params", {})}
             if o.get("monthly"):
                 base["contractYear"] = max(2026, cur.year)       # a Norgespris agreement runs for a calendar year

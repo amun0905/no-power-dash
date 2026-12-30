@@ -147,6 +147,16 @@ def test_elhub_rows_and_no_future_dates():
         assert "endDate=2026-12-30" in m.calls[0].request.url
 
 
+def test_elhub_windows_never_exceed_a_calendar_month():
+    from urllib.parse import parse_qs, urlparse
+    with responses.RequestsMock() as m:
+        m.get("https://api.elhub.no/energy-data/v0/price-areas", json={"data": []})
+        list(ElhubClient(today=date(2026, 12, 30)).fetch(REG["production"], datetime(2021, 1, 31, tzinfo=UTC), datetime(2021, 4, 1, tzinfo=UTC)))
+        w = [parse_qs(urlparse(c.request.url).query) for c in m.calls]
+    ends = [(q["startDate"][0], q["endDate"][0]) for q in w]
+    assert ends == [("2021-01-31", "2021-02-28"), ("2021-02-28", "2021-03-28"), ("2021-03-28", "2021-04-02")]
+
+
 def test_cost_comparison_asks_per_contract_year():
     with responses.RequestsMock() as m:
         m.get("https://api.elhub.no/energy-data/v0/price-areas", json={"data": []})
