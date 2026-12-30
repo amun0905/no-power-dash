@@ -15,6 +15,7 @@ import logging
 import os
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import fsspec
@@ -62,6 +63,7 @@ class Store:
         self.fs, self.root = fsspec.core.url_to_fs(url, **_storage_options(url))
         self.root = self.root.rstrip("/")
         protocols = self.fs.protocol if isinstance(self.fs.protocol, (tuple, list)) else (self.fs.protocol,)
+        self._cache: dict[str, pd.DataFrame] = {}      # files already read in this run: several exports share datasets
         self.is_local = bool({"file", "local"} & set(protocols))
 
     # --- paths ------------------------------------------------------------
@@ -82,10 +84,12 @@ class Store:
     # --- low-level io -----------------------------------------------------
     def _read_part(self, spec: DatasetSpec, period: str) -> pd.DataFrame:
         path = self._part(spec.name, period)
-        if not self.fs.exists(path):
-            return empty_frame(spec)
-        with self.fs.open(path, "rb") as f:
-            return pd.read_parquet(f)
+        if path not in self._cache:
+            if not self.fs.exists(path):
+                return empty_frame(spec)
+            with self.fs.open(path, "rb") as f:
+                self._cache[path] = pd.read_parquet(f)
+        return self._cache[path]
 
     def _write_bytes_atomic(self, path: str, write_fn) -> None:
         """Local: write to temp file then rename, so readers never see half a file.
@@ -101,6 +105,7 @@ class Store:
                 write_fn(f)
 
     def _write_part(self, spec: DatasetSpec, period: str, df: pd.DataFrame) -> None:
+        self._cache.pop(self._part(spec.name, period), None)
         self._write_bytes_atomic(
             self._part(spec.name, period),
             lambda f: df.to_parquet(f, index=False, compression="zstd"),
@@ -143,7 +148,8 @@ class Store:
             periods = [p for p in periods if p <= pd.Timestamp(end).strftime("%Y-%m")]
         if not periods:
             return empty_frame(spec)
-        df = pd.concat([self._read_part(spec, p) for p in periods], ignore_index=True)
+        with ThreadPoolExecutor(max_workers=8) as pool:                  # many small files: fetch a few at a time
+            df = pd.concat(list(pool.map(lambda p: self._read_part(spec, p), periods)), ignore_index=True)
         if start is not None:
             df = df[df[spec.time_column] >= _utc(start)]
         if end is not None:
